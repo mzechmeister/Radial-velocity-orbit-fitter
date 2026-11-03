@@ -2639,14 +2639,14 @@ function timeColor(t,mn,mx){ const f=mx>mn?(t-mn)/(mx-mn):0; return `rgb(${Math.
 
 function makeScatterTrace(xD,yD,errsD,lineNums,rowIdx,dateStrs,name,marker,KU,opts={}){
     const hasErr=errsD.some(e=>e>0);
-    const eY=hasErr?{type:'data',array:errsD.map(e=>e>0?e:null),visible:true,color:marker.color,thickness:1.5,width:2}:undefined;
+    const eY=hasErr?{type:'data',array:errsD.map(e=>e>0?e:null),visible:true,color:marker.color,opacity:marker.opacity,thickness:1,width:1}:undefined;
     // customdata: [lineNumber, rowIndex, calendarDateString, errSuffixString, "Dataset (#line)" label]
     // rowIndex is kept for clip/mark click handling; the rest feeds the compact hover text.
     const errStrs=errsD.map(e=>e>0?` ± ${e.toFixed(4)}`:'');
     const dsName=opts.dsName??name;
     const nameLineStrs=lineNums.map(ln=>`${dsName} (#${ln})`);
     const customdata=lineNums.map((ln,i)=>[ln,rowIdx[i],dateStrs[i],errStrs[i],nameLineStrs[i]]);
-    return{x:xD,y:yD,mode:'markers',type:'scatter',name,marker,error_y:eY,opacity:marker.opacity??1,
+    return{x:xD,y:yD,mode:'markers',type:'scatter',name,marker:{...marker,line:{width:1.5,color:'rgba(0,0,0,0.2)'}},error_y:eY,opacity:marker.opacity??1,
         customdata,
         hovertemplate:`<b>%{customdata[4]}</b><br>%{customdata[2]}<br>%{y:.4f}%{customdata[3]} ${KU}<extra></extra>`,
         ...opts};
