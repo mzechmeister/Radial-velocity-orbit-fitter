@@ -1167,9 +1167,10 @@ function buildOtherPeaksTrace(cache,xFreq){
         x:others.map(pk=>xFreq?1/pk.period:pk.period),
         y:others.map(pk=>pk.power),
         mode:'markers',type:'scatter',name:'Other peaks',showlegend:false,meta:'otherPeaks',
-        customdata:others.map(pk=>pk.period),
+        customdata:others.map(pk=>pk.period), // Flat array for click handler
+        text:others.map(pk=>pk.period.toFixed(5)), // Period value for hover
         marker:{symbol:'circle-open',size:11,color:'#ffbe0b',line:{width:2}},
-        hovertemplate:xFreq?`<i>f</i> = %{x:.6f} d⁻¹<br>power = %{y:.4f}<extra>Peak</extra>`:`<i>P</i> = %{x:.5f} d<br>power = %{y:.4f}<extra>Peak</extra>`
+        hovertemplate:xFreq?`<i>P</i> = %{text} d<br><i>f</i> = %{x:.6f} d⁻¹<br>power = %{y:.4f}<extra>Peak</extra>`:`<i>P</i> = %{x:.5f} d<br>power = %{y:.4f}<extra>Peak</extra>`
     };
 }
 function applyPeakToTarget(targetVal,period){
@@ -1289,7 +1290,10 @@ function renderGLSSlot(sid){
     const otherPeaksTrace=buildOtherPeaksTrace(slot._cache,xFreq);
     if(otherPeaksTrace) traces.push(otherPeaksTrace);
     if(peakX!=null){
-        traces.push({x:[peakX],y:[peakPow],mode:'markers',type:'scatter',name:peakLabel,meta:'mainPeak',marker:{symbol:'circle-open',size:16,color:pkCol,line:{color:pkCol,width:2.5}},hovertemplate:xFreq?`<i>f</i> = %{x:.6f} d⁻¹<br>power = %{y:.4f}<extra>Peak</extra>`:`<i>P</i> = %{x:.5f} d<br>power = %{y:.4f}<extra>Peak</extra>`});
+        traces.push({x:[peakX],y:[peakPow],mode:'markers',type:'scatter',name:peakLabel,meta:'mainPeak',
+            customdata:[peakPeriod], text:[peakPeriod.toFixed(5)],
+            marker:{symbol:'circle-open',size:16,color:pkCol,line:{color:pkCol,width:2.5}},
+            hovertemplate:xFreq?`<i>P</i> = %{text} d<br><i>f</i> = %{x:.6f} d⁻¹<br>power = %{y:.4f}<extra>Peak</extra>`:`<i>P</i> = %{x:.5f} d<br>power = %{y:.4f}<extra>Peak</extra>`});
     }
     if(slot._selectedPeriod!=null){
         const selX=xFreq?1/slot._selectedPeriod:slot._selectedPeriod;
