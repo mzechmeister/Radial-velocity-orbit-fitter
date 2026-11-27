@@ -555,6 +555,7 @@ function ptLabelHtml(key){
 let planets=[],nextPlanetId=1,activePlanetPid=null;
 let datasets=[],activeId=null,nextId=1,lastSavedFilename=null;
 let rvModelCallCount=0,undoSnapshot=null,_lastSigmasFull=null;
+let fitCancelRequested=false,fitRunning=false; // cooperative cancellation state for the running fit
 let dragDsPid=null,dragPlanetPid=null;
 const glsLineStates={},glsDragStates={};
 let _planetView='table';
@@ -1742,7 +1743,18 @@ function removePlanet(pid){
     rebuildGLSSubtractRows(); rebuildFoldSelects(); clearErrors(); updateAllPanels(); refreshGLSOverlays();
 }
 
-function setFitBtnsDisabled(dis){ ['btnFit','btnFitTop'].forEach(id=>{ const b=el(id); if(b) b.disabled=dis; }); }
+// Same button is used for both "Fit" and "Cancel": it stays clickable while running
+// (no more .disabled), only its label/colour change, so a second click can cancel.
+function setFitBtnsMode(running){
+    ['btnFit','btnFitTop'].forEach(id=>{
+        const b=el(id); if(!b) return;
+        b.disabled=false;
+        const span=b.querySelector('span');
+        if(span) span.textContent=running?'✕ Cancel':'▶ Fit';
+        b.style.background=running?'#f72585':'';
+        b.style.color=running?'#fff':'';
+    });
+}
 
 function setupDatasetDrag(tab,id){
     setupGenericDrag(tab,id,'ds-tab','drag-over',()=>dragDsPid,v=>{dragDsPid=v;},_swapDatasets);
@@ -2431,12 +2443,19 @@ function paramScales(p,dd,rvStd){
 }
 function fixKSign(p){ const q=[...p]; let flipped=false; planets.forEach((_,i)=>{ if(q[i*5+1]<0){ q[i*5+1]=-q[i*5+1]; q[i*5+3]=(q[i*5+3]+Math.PI+2*Math.PI)%(2*Math.PI); flipped=true; } }); return{p:q,flipped}; }
 
-function levenbergMarquardt(initFull,dd,{maxIter=200,tol=1e-8,lambda0=1e-3,lambdaUp=10,lambdaDn=0.1}={}){
+// All three optimizers are generator functions: they yield {full,cost} at the top of
+// every iteration (current best estimate), which lets the caller (doFit) periodically
+// hand control back to the browser (for Cancel-button clicks) and show live progress.
+// Checking fitCancelRequested at the same spot lets a cancelled fit stop cleanly and
+// still return its best-so-far result, exactly like a normal convergence exit would.
+function* levenbergMarquardt(initFull,dd,{maxIter=200,tol=1e-8,lambda0=1e-3,lambdaUp=10,lambdaDn=0.1}={}){
     const flags=getFreeFlags(),rvStd=rvStdFromData(dd);
     const{scales}=paramScales(initFull,dd,rvStd),freeScales=scales.filter((_,j)=>flags[j]);
     const obj=full=>negLogLike(clampFull(full),dd);
     let full=clampFull([...initFull]),lam=lambda0,c=obj(full),lastH=null;
     for(let iter=0;iter<maxIter;iter++){
+        if(fitCancelRequested) break;
+        yield{full,cost:c};
         const g=negLogLikeGradient(full,flags,freeScales,dd);
         const H=negLogLikeHessian(full,flags,freeScales,dd);
         const diag=H.map((row,j)=>Math.abs(row[j])||1);
@@ -2456,7 +2475,7 @@ function levenbergMarquardt(initFull,dd,{maxIter=200,tol=1e-8,lambda0=1e-3,lambd
     }
     full._hessian=lastH; return clampFull(full);
 }
-function nelderMead(initFull,dd,maxIter=30000){
+function* nelderMead(initFull,dd,{maxIter=30000,tol=1e-8}={}){
     const flags=getFreeFlags(),full0=[...initFull];
     const{steps}=paramScales(initFull,dd,rvStdFromData(dd));
     const freeSteps=steps.filter((_,j)=>flags[j]),nFree=freeSteps.length;
@@ -2465,8 +2484,15 @@ function nelderMead(initFull,dd,maxIter=30000){
     let sx=[x0.slice()]; for(let i=0;i<nFree;i++){ const v=x0.slice(); v[i]+=freeSteps[i]; sx.push(v); } let sv=sx.map(f);
     const[al,gm,rh,sg]=[1,2,.5,.5];
     for(let it=0;it<maxIter;it++){
+        if(fitCancelRequested) break;
         const ord=sv.map((_,i)=>i).sort((a,b)=>sv[a]-sv[b]); sx=ord.map(i=>sx[i]); sv=ord.map(i=>sv[i]);
-        if(sv[0]<1e-14) break;
+        yield{full:clampFull(expandParams(sx[0],full0,flags)),cost:sv[0]};
+        // Standard Nelder-Mead termination: relative spread of function values across
+        // the simplex. (Previously this compared sv[0] to an absolute 1e-14 threshold,
+        // which real noisy RV cost values basically never reach -> NM used to always
+        // run the full maxIter budget. This fix makes NM actually converge early.)
+        const range=Math.abs(sv[nFree]-sv[0]),scale=(Math.abs(sv[0])+Math.abs(sv[nFree]))/2+1e-300;
+        if(range/scale<tol) break;
         const cen=Array(nFree).fill(0).map((_,j)=>sx.slice(0,nFree).reduce((s,p)=>s+p[j],0)/nFree);
         const ref=cen.map((c,j)=>c+al*(c-sx[nFree][j])),fr=f(ref);
         if(fr<sv[0]){ const ex=cen.map((c,j)=>c+gm*(ref[j]-c)),fe=f(ex); sx[nFree]=fe<fr?ex:ref; sv[nFree]=fe<fr?fe:fr; }
@@ -2475,7 +2501,7 @@ function nelderMead(initFull,dd,maxIter=30000){
     }
     return clampFull(expandParams(sx[0],full0,flags));
 }
-function diffEvol(initFull,dd,{popSize=15,maxGen=2000,F=0.8,CR=0.9,tol=1e-10}={}){
+function* diffEvol(initFull,dd,{popSize=15,maxGen=2000,F=0.8,CR=0.9,tol=1e-10}={}){
     const flags=getFreeFlags(),full0=[...initFull],rvStd=rvStdFromData(dd);
     const{scales}=paramScales(initFull,dd,rvStd);
     const freeScales=scales.filter((_,j)=>flags[j]),nFree=freeScales.length,NP=Math.max(popSize,nFree*4);
@@ -2488,6 +2514,9 @@ function diffEvol(initFull,dd,{popSize=15,maxGen=2000,F=0.8,CR=0.9,tol=1e-10}={}
     let pop=Array.from({length:NP},(_,i)=>i===0?cl(x0.slice()):cl(lo.map((l,j)=>l+(hi[j]-l)*Math.random())));
     let fit=pop.map(f);
     for(let gen=0;gen<maxGen;gen++){
+        if(fitCancelRequested) break;
+        const bestIdx0=fit.indexOf(Math.min(...fit));
+        yield{full:clampFull(expandParams(pop[bestIdx0],full0,flags)),cost:fit[bestIdx0]};
         let improved=false;
         for(let i=0;i<NP;i++){
             let a,b,c; do{a=Math.floor(Math.random()*NP);}while(a===i); do{b=Math.floor(Math.random()*NP);}while(b===i||b===a); do{c=Math.floor(Math.random()*NP);}while(c===i||c===a||c===b);
@@ -2513,7 +2542,16 @@ function solveLinear(A,b){
     }
     return M.map(row=>row[n]);
 }
-function runFit(initFull,dd,algo){ const MAX_ITER=3; let p=initFull; for(let iter=0;iter<MAX_ITER;iter++){ const raw=algo==='lm'?levenbergMarquardt(p,dd):algo==='nelder-mead'?nelderMead(p,dd):diffEvol(p,dd); const{p:fixed,flipped}=fixKSign(raw); p=fixed; if(!flipped) break; } return p; }
+function* runFit(initFull,dd,algo){
+    const MAX_ITER=3; let p=initFull;
+    for(let iter=0;iter<MAX_ITER;iter++){
+        if(fitCancelRequested) break;
+        const raw=yield* (algo==='lm'?levenbergMarquardt(p,dd):algo==='nelder-mead'?nelderMead(p,dd):diffEvol(p,dd));
+        const{p:fixed,flipped}=fixKSign(raw); p=fixed;
+        if(!flipped) break;
+    }
+    return p;
+}
 
 function estimateErrors(bestFull,dd){
     const flags=getFreeFlags(),nFull=bestFull.length;
@@ -2762,6 +2800,8 @@ function computeGLS_builtin(ts,rvs,errs,freqs){
 }
 
 function doFit(){
+    // Second click while a fit is running cancels it instead of starting a new one.
+    if(fitRunning){ fitCancelRequested=true; showMsg('⏳ Cancelling…',true); return; }
     const dd=buildDatasetsData(),nFree=getFreeFlags().filter(Boolean).length;
     if(!dd.length||dd.reduce((s,d)=>s+d.ts.length,0)<=nFree){ showMsg('Not enough data.',false); return; }
     const algo=el('fitAlgo').value;
@@ -2769,7 +2809,6 @@ function doFit(){
     saveUndoSnapshot(); resetCallCount(); clearErrors();
     const nAct=planets.filter(pl=>pl.active!==false).length,nPlStr=nAct===0?'null model':`${nAct} planet(s)`;
     showMsg(`Fitting [${nPlStr}] with ${algoNames[algo]}…`,true);
-    setFitBtnsDisabled(true);
     let initP=getFullParamVector();
     const originalCost=negLogLike(clampFull([...initP]),dd);
     const rvStd=rvStdFromData(dd),scaleS=Math.max(rvStd**2*.01,1e-4);
@@ -2785,13 +2824,26 @@ function doFit(){
             if(pl.fitE??true) initP[i*5+2]=0;
         }
     });
-    setTimeout(()=>{
+    fitCancelRequested=false; fitRunning=true; setFitBtnsMode(true);
+    setTimeout(async()=>{
         try{
-            const fitted=runFit(initP,dd,algo);
+            const gen=runFit(initP,dd,algo);
+            let result=gen.next(),steps=0,batchStart=performance.now(),lastMsgTime=0;
+            // Drive the generator step by step; periodically await a 0ms timeout so the
+            // browser can process the Cancel click, and periodically refresh the status
+            // message with the current fit cost as a lightweight progress indicator.
+            while(!result.done){
+                const{cost}=result.value; steps++;
+                const now=performance.now();
+                if(now-lastMsgTime>150){ showMsg(`⏳ [${algoNames[algo]}] fitting… step ${steps}, cost=${cost.toFixed(2)} — click again to cancel`,true); lastMsgTime=now; }
+                if(now-batchStart>40){ await new Promise(r=>setTimeout(r,0)); batchStart=performance.now(); }
+                result=gen.next();
+            }
+            const fitted=result.value,cancelled=fitCancelRequested;
             const fittedCost=negLogLike(clampFull([...fitted]),dd);
             const tol=1e-6*Math.max(1,Math.abs(originalCost));
             if(fittedCost>originalCost+tol){
-                showMsg('⚠️ Fit result was worse than the starting values — kept original parameters. Try Auto Guess or a different algorithm.',false);
+                showMsg(cancelled?'⏹ Cancelled — result was not better than the start, kept original parameters.':'⚠️ Fit result was worse than the starting values — kept original parameters. Try Auto Guess or a different algorithm.',false);
                 undoSnapshot=null; el('undoBtn').disabled=true;
                 return;
             }
@@ -2802,9 +2854,10 @@ function doFit(){
             const{rms,wrms,chi2,chi2red}=displayFitStats(fitted,dd);
             const KU=getKUnit();
             el('rvModelCallCount').textContent=rvModelCallCount.toLocaleString();
-            showMsg(`✅ [${algoNames[algo]}, ${nPlStr}]  RMS=${fmtSig3(fromMs(rms,KU))} ${KU}  wRMS=${fmtSig3(fromMs(wrms,KU))} ${KU}  χ²=${chi2.toFixed(1)}  χ²_red=${chi2red.toFixed(3)}`,true);
+            const prefix=cancelled?'⏹ Cancelled':'✅';
+            showMsg(`${prefix} [${algoNames[algo]}, ${nPlStr}]  RMS=${fmtSig3(fromMs(rms,KU))} ${KU}  wRMS=${fmtSig3(fromMs(wrms,KU))} ${KU}  χ²=${chi2.toFixed(1)}  χ²_red=${chi2red.toFixed(3)}`,true);
         }catch(err){ showMsg('❌ Fit failed: '+err.message,false); }
-        finally{ setFitBtnsDisabled(false); }
+        finally{ fitRunning=false; fitCancelRequested=false; setFitBtnsMode(false); }
     },50);
 }
 
