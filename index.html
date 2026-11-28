@@ -279,6 +279,26 @@
         .pl-cell input[type=number]:focus { outline:none; border-color:var(--accent2); }
         .pl-cell .param-sigma { grid-area:sigma; text-align:right; min-height:13px; }
         .pl-derived { padding:1px 3px; align-self:center; font-size:12px; color:var(--val); font-family:monospace; }
+        .pl-planet-head.inactive { opacity:.45; }
+
+        /* Transpose button sits in the otherwise-empty corner cell of the table grid;
+           only shown in table/transposed modes (hidden in focus and stacked). */
+        .pl-corner { display:flex; align-items:center; justify-content:center; }
+        .pl-transpose-btn { background:none; border:1px solid var(--border); border-radius:5px; color:var(--accent2); cursor:pointer; font-size:15px; padding:2px 6px; line-height:1; transition:background .15s; }
+        .pl-transpose-btn:hover { background:var(--bg2); }
+
+        /* Stacked ("Tabs All") mode: one self-labelled block per planet, stacked
+           vertically - the "classic" formular look. Each row duplicates its label
+           (plain text, no state, safe to copy per block) while the actual
+           input/checkbox/sigma cell is the same shared DOM node used everywhere
+           else, simply reparented in here. */
+        .pl-stack { display:flex; flex-direction:column; gap:10px; }
+        .pl-stack-block { border-left:4px solid var(--planet-col,var(--border)); padding:4px 0 4px 10px; border-radius:4px; }
+        .pl-stack-block.inactive { opacity:.5; }
+        .pl-stack-row { display:flex; align-items:center; gap:8pxf; padding:2px 0; }
+        .pl-stack-row .pl-stack-label { flex:0 0 180px; color:var(--text2); text-align:right; }
+        .pl-stack-row .pl-cell.wide { flex:1; min-width:0; }
+        .pl-stack-row .pl-derived { flex:1; }
 
         .planet-view-bar { display:flex; align-items:center; gap:6px; margin-bottom:4px; font-size:12px; }
         .inset-box { background:var(--bg3); border:1px solid var(--border); border-radius:6px; padding:6px 8px; }
@@ -463,6 +483,7 @@
                 <div class="planet-tab-bar" id="planetTabBar"></div>
                 <div id="planetTableWrap">
                     <div class="pl-grid" id="planetGrid"></div>
+                    <div class="pl-stack" id="planetStack" style="display:none;"></div>
                     <button class="btn-add-planet-table" id="btnAddPlanetTable" title="Add planet">+</button>
                 </div>
             </div>
@@ -547,6 +568,7 @@ let fitCancelRequested=false,fitRunning=false; // cooperative cancellation state
 let dragDsPid=null,dragPlanetPid=null;
 const glsLineStates={},glsDragStates={};
 let _planetView='table';
+let _tableTransposed=false; // only relevant while _planetView==='table': columns (false) or rows (true)
 let panels=[],nextPanelId=1,_dragPanelSid=null;
 const _slotSyncState={};
 let markedPoint=null; // {dsId,rowIdx} - the single currently marked/highlighted data point, or null
@@ -588,9 +610,20 @@ function getDsUnit(ds){ return el(`rvUnit_${ds.id}`)?.value||ds.rvUnit||'m/s'; }
 function jdToIso(jd){ if(!isFinite(jd)||jd<1) return '—'; return new Date((jd-2440587.5)*86400000).toISOString().slice(0,19).replace('T',' '); }
 
 function tOmegaLabel(){ const b=getGlobalBJD0()?'− BJD0 ':''; return `<em>t</em><sub><em>ω</em></sub> ${b}[days]`; }
-// Only one shared t0 label node exists now (plLabel_t0), so refreshing it is a single
-// element update instead of a loop over every planet's own label copy.
-function updateT0Labels(){ const lbl=el('plLabel_t0'); if(lbl) lbl.innerHTML=tOmegaLabel(); }
+// Refreshes every parameter label whenever something it depends on changes (RV unit for
+// K, BJD0 for t0). Updates both the single shared grid label and every per-planet
+// duplicate used in stacked mode - duplicates are safe here since labels are plain text
+// with no state to desync, unlike the value cells.
+function refreshParamLabels(){
+    ROW_DEFS.forEach(({key})=>{
+        const html=ptLabelHtml(key);
+        const shared=el(`plLabel_${key}`); if(shared) shared.innerHTML=html;
+        planets.forEach(pl=>{
+            const lbl=el(`plStackRow_${pl.pid}_${key}`)?.querySelector('.pl-stack-label');
+            if(lbl) lbl.innerHTML=html;
+        });
+    });
+}
 
 function xAxisLabel(slot){
     const bjd0=getGlobalBJD0();
@@ -1392,9 +1425,12 @@ function newProject(){
 // ---- Planet grid: shared DOM for table / transposed / focus views ----
 // mode: 'table' (planets = columns, params = rows), 'transposed' (tabs-all: planets =
 // rows, params = columns), 'focus' (single planet tab: one stretched column, params = rows)
+// Four modes: 'table' and 'transposed' (toggled by the corner ⤢ button, table view
+// only), 'focus' (single planet tab) and 'stacked' (the "All" tab: every planet as
+// its own self-labelled block, stacked vertically via flex, not grid).
 function currentGridMode(){
-    if(_planetView==='table') return{mode:'table',focusPid:null};
-    return activePlanetPid==='all' ? {mode:'transposed',focusPid:null} : {mode:'focus',focusPid:activePlanetPid};
+    if(_planetView==='table') return{mode:_tableTransposed?'transposed':'table',focusPid:null};
+    return activePlanetPid==='all' ? {mode:'stacked',focusPid:null} : {mode:'focus',focusPid:activePlanetPid};
 }
 
 // Writes a changed cell's raw input value back into the planet object, then refreshes
@@ -1441,9 +1477,18 @@ function setPlanetView(view){
 // suggestion-lamp needs to appear/disappear. Pure view switches never call this -
 // they only call layoutPlanetGrid(), which is cheap (no DOM creation).
 function rebuildPlanetGrid(){
-    const grid=el('planetGrid'); if(!grid) return;
-    grid.innerHTML='';
-    grid.appendChild(makeEl('div',{class:'pl-corner'}));
+    const grid=el('planetGrid'),stack=el('planetStack'); if(!grid||!stack) return;
+    grid.innerHTML=''; stack.innerHTML='';
+
+    const corner=makeEl('div',{class:'pl-corner'});
+    const transposeBtn=makeEl('button',{class:'pl-transpose-btn',id:'btnTransposeTable',text:'⤢',title:'Transpose: planets as rows/columns'});
+    transposeBtn.addEventListener('click',()=>{
+        _tableTransposed=!_tableTransposed;
+        const{mode,focusPid}=currentGridMode();
+        layoutPlanetGrid(mode,focusPid);
+    });
+    corner.appendChild(transposeBtn);
+    grid.appendChild(corner);
 
     planets.forEach(pl=>{
         const col=pl.color;
@@ -1487,6 +1532,20 @@ function rebuildPlanetGrid(){
         grid.appendChild(makeEl('div',{class:'pl-derived',id:`pDerived_sma_${pl.pid}`,text:'—'}));
     });
 
+    // Stacked ("Tabs All") skeleton: one block per planet with duplicated, stateless
+    // labels. The actual head/cell nodes built above stay shared singletons - they get
+    // physically moved in here by layoutPlanetGrid() only when mode==='stacked'.
+    planets.forEach(pl=>{
+        const block=makeEl('div',{class:'pl-stack-block',id:`plStackBlock_${pl.pid}`,style:{'--planet-col':pl.color}});
+        if(pl.active===false) block.classList.add('inactive');
+        ROW_DEFS.forEach(({key})=>{
+            const rowWrap=makeEl('div',{class:'pl-stack-row',id:`plStackRow_${pl.pid}_${key}`});
+            rowWrap.appendChild(makeEl('span',{class:'pl-stack-label',html:ptLabelHtml(key)}));
+            block.appendChild(rowWrap);
+        });
+        stack.appendChild(block);
+    });
+
     planets.forEach(pl=>syncPlanetToDOM(pl));
     if(_lastSigmasFull) displayErrors(_lastSigmasFull);
     updateDerived();
@@ -1496,8 +1555,37 @@ function rebuildPlanetGrid(){
 
 // Cheap re-layout: only sets grid-row/grid-column/display/cell-mode. Called on every
 // view/tab switch; never creates or destroys any DOM node.
+// Cheap re-layout: only moves/positions existing nodes (grid-row/grid-column/display,
+// or physical reparenting into the stacked blocks) - never creates or destroys DOM.
+// Called on every view/tab/transpose switch; rebuildPlanetGrid() is only needed when
+// the set of planets itself changes.
 function layoutPlanetGrid(mode,focusPid){
-    const grid=el('planetGrid'); if(!grid) return;
+    const grid=el('planetGrid'),stack=el('planetStack'); if(!grid||!stack) return;
+    const transposeBtn=el('btnTransposeTable');
+    if(transposeBtn) transposeBtn.style.display=(mode==='table'||mode==='transposed')?'':'none';
+
+    if(mode==='stacked'){
+        grid.style.display='none';
+        stack.style.display='';
+        planets.forEach(pl=>{
+            const block=el(`plStackBlock_${pl.pid}`); if(!block) return;
+            const head=el(`plHead_${pl.pid}`);
+            if(head&&block.firstChild!==head) block.insertBefore(head,block.firstChild);
+            if(head) head.style.display='';
+            ROW_DEFS.forEach(row=>{
+                const rowWrap=el(`plStackRow_${pl.pid}_${row.key}`); if(!rowWrap) return;
+                const cell=row.kind==='fit'?el(`plCell_${row.key}_${pl.pid}`):el(`pDerived_${row.key}_${pl.pid}`);
+                if(!cell) return;
+                if(cell.parentElement!==rowWrap) rowWrap.appendChild(cell);
+                cell.style.display='';
+                if(row.kind==='fit'){ cell.classList.add('wide'); cell.classList.remove('compact'); }
+            });
+        });
+        return;
+    }
+
+    grid.style.display='';
+    stack.style.display='none';
     const nParams=ROW_DEFS.length;
     grid.style.gridTemplateColumns = mode==='transposed'
         ? `130px repeat(${nParams}, minmax(90px,130px))`
@@ -1507,6 +1595,7 @@ function layoutPlanetGrid(mode,focusPid){
         const col=i+1,visible = mode!=='focus' || pl.pid===focusPid;
         const head=el(`plHead_${pl.pid}`);
         if(head){
+            if(head.parentElement!==grid) grid.appendChild(head);
             head.style.gridRow    = mode==='transposed' ? col+1 : 1;
             head.style.gridColumn = mode==='transposed' ? 1 : (mode==='focus' ? 2 : col+1);
             head.style.display = visible ? '' : 'none';
@@ -1515,6 +1604,7 @@ function layoutPlanetGrid(mode,focusPid){
             const rIdx=j+1;
             const cell = row.kind==='fit' ? el(`plCell_${row.key}_${pl.pid}`) : el(`pDerived_${row.key}_${pl.pid}`);
             if(!cell) return;
+            if(cell.parentElement!==grid) grid.appendChild(cell);
             cell.style.gridRow    = mode==='transposed' ? col+1 : rIdx+1;
             cell.style.gridColumn = mode==='transposed' ? rIdx+1 : (mode==='focus' ? 2 : col+1);
             cell.style.display = visible ? '' : 'none';
@@ -2942,10 +3032,11 @@ function initStaticEvents(){
         planets.forEach(pl=>syncPlanetToDOM(pl));
         rebuildGammaUI();
         datasets.forEach(ds=>buildDsPreview(ds.id));
+        refreshParamLabels();
         updateAllPanels();
     });
-    el('globalBJD0').addEventListener('change',()=>{ updateAllPanels(); updateT0Labels(); });
-    el('globalBJD0').addEventListener('keydown',e=>{ if(e.key==='Enter'){ updateAllPanels(); updateT0Labels(); } });
+    el('globalBJD0').addEventListener('change',()=>{ updateAllPanels(); refreshParamLabels(); });
+    el('globalBJD0').addEventListener('keydown',e=>{ if(e.key==='Enter'){ updateAllPanels(); refreshParamLabels(); } });
     el('starMass').addEventListener('change',updateDerived);
     el('starMass').addEventListener('keydown',e=>{ if(e.key==='Enter') updateDerived(); });
     el('starMassSig').addEventListener('change',updateDerived);
