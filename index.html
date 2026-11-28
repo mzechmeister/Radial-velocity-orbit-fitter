@@ -221,7 +221,10 @@
         .bjd0-row input[type=number],.starmass-row input[type=number],.gamma-ref-row input[type=number] { width:100%; padding:5px 6px; text-align:right; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:5px; }
         .bjd0-row input[type=number]:focus,.starmass-row input[type=number]:focus,.gamma-ref-row input[type=number]:focus { outline:none; border-color:var(--accent2); }
         .unit-lbl { color:var(--text2); white-space:nowrap; text-align:right; }
-        .starmass-row select,.gamma-ref-row select { font-size:12px; padding:2px 4px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:4px; }
+        /* Explicit height/line-height needed because color-scheme:dark makes some
+           browsers (Chromium) render native <select> elements with extra internal
+           padding for the dropdown arrow, making them visibly taller than siblings. */
+        .starmass-row select,.gamma-ref-row select { font-size:12px; padding:2px 4px; height:26px; line-height:1.2; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:4px; }
         .param-label { color:var(--text2); text-align:right; display:inline-block; line-height:1.5; }
         .fit-algo-row { display:flex; align-items:center; gap:8px; }
         .fit-algo-row label { flex:0 0 160px; color:var(--text2); text-align:right; }
@@ -262,41 +265,56 @@
            views. Only grid-row/grid-column/display are toggled in JS; nothing is
            ever rebuilt or duplicated when merely switching views. ---- */
         #planetTableWrap { overflow-x:auto; display:flex; gap:8px; align-items:flex-start; }
+        /* Transposed mode: planets run top-to-bottom, so the "+" add-planet button
+           should read as a trailing row below the grid, not a trailing column beside
+           it. Driven purely by CSS via :has() - no JS class toggling needed. */
+        #planetTableWrap:has(.pl-grid.mode-transposed) { flex-direction:column; align-items:flex-start; }
+        /* Transposed mode: planets run top-to-bottom, so the "+" add-planet button
+           should read as a trailing row below the grid, not a trailing column beside it. */
+        #planetTableWrap.wrap-transposed { flex-direction:column; align-items:flex-start; }
         .btn-add-planet-table { padding:4px 10px; border-radius:6px; border:1px dashed var(--border); background:none; color:var(--accent2); cursor:pointer; font-size:15px; font-weight:bold; line-height:1; transition:background .2s; flex:0 0 auto; }
         .btn-add-planet-table:hover { background:var(--bg3); }
         .pl-grid { display:grid; gap:3px 8px; align-items:start; min-width:0; }
-        .pl-corner {}
+        .pl-grid.mode-transposed .pl-planet-head { border-bottom:none; border-left:4px solid var(--planet-col,var(--border)); padding-left:8px; }
+        .pl-grid.mode-transposed .pl-param-label { border-right:none; border-bottom:2px solid var(--border); text-align:center; white-space:normal; }
+        .pl-corner { display:flex; align-items:center; justify-content:center; }
+        .pl-transpose-btn { background:none; border:1px solid var(--border); border-radius:5px; color:var(--accent2); cursor:pointer; font-size:15px; padding:2px 6px; line-height:1; transition:background .15s; }
+        .pl-transpose-btn:hover { background:var(--bg2); }
         .pl-planet-head { display:flex; align-items:center; justify-content:space-between; padding:3px 4px; font-weight:bold; color:var(--accent); border-bottom:2px solid var(--planet-col,var(--border)); gap:3px; }
+        /* Dim every child except the checkbox - the checkbox must always look fully
+           clickable (it is!), even while unchecked, so a deactivated planet doesn't
+           look like it can no longer be re-enabled. :not() keeps this future-proof:
+           any new child element added to the head is dimmed automatically without
+           needing to be added to an exclusion list here. */
+        .pl-planet-head.inactive > :not(input[type=checkbox]) { opacity:.45; }
         .pl-planet-head input.planet-name-input { font-weight:bold; background:none; border:none; border-bottom:1px solid transparent; color:inherit; width:65px; cursor:text; outline:none; padding:0; }
         .pl-planet-head input.planet-name-input:focus { border-bottom-color:var(--accent2); background:var(--input-bg); }
         .pl-planet-head input[type=checkbox] { accent-color:var(--planet-col,var(--accent2)); width:13px; height:13px; cursor:pointer; flex-shrink:0; }
         .pl-param-label { padding:2px 4px 2px 0; white-space:nowrap; border-right:1px solid var(--border); align-self:center; color:var(--text2); }
-        .pl-cell { padding:1px 2px; display:grid; gap:1px; }
+        /* Fit-checkbox: a standalone, stable node that gets physically reparented
+           depending on mode - inside the compact cell (table/transposed, where it sits
+           top-right via grid-area "cb"), or next to the shared/duplicated label
+           (focus/stacked, where it is placed *before* the label for a classic
+           "checkbox - label - value" reading order). */
+        .pl-fit-cb { width:14px; height:14px; cursor:pointer; accent-color:var(--accent2); margin:0; align-self:center; justify-self:center; flex-shrink:0; }
+        .pl-cell { padding:1px 2px; display:grid; gap:1px; align-items:center; }
         .pl-cell.compact { grid-template-columns:1fr auto; grid-template-areas:"input cb" "sigma sigma"; }
-        .pl-cell.wide { grid-template-columns:auto 1fr auto; grid-template-areas:"cb input sigma"; align-items:center; }
-        .pl-cell input[type=checkbox] { grid-area:cb; width:14px; height:14px; cursor:pointer; accent-color:var(--accent2); margin:0; justify-self:center; }
+        .pl-cell.wide { grid-template-columns:1fr auto; grid-template-areas:"input sigma"; align-items:center; }
+        .pl-cell input[type=checkbox] { grid-area:cb; }
         .pl-cell input[type=number] { grid-area:input; padding:5px 6px; text-align:right; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:5px; width:100%; min-width:0; }
         .pl-cell input[type=number]:focus { outline:none; border-color:var(--accent2); }
         .pl-cell .param-sigma { grid-area:sigma; text-align:right; min-height:13px; }
         .pl-derived { padding:1px 3px; align-self:center; font-size:12px; color:var(--val); font-family:monospace; }
-        .pl-planet-head.inactive { opacity:.45; }
 
-        /* Transpose button sits in the otherwise-empty corner cell of the table grid;
-           only shown in table/transposed modes (hidden in focus and stacked). */
-        .pl-corner { display:flex; align-items:center; justify-content:center; }
-        .pl-transpose-btn { background:none; border:1px solid var(--border); border-radius:5px; color:var(--accent2); cursor:pointer; font-size:15px; padding:2px 6px; line-height:1; transition:background .15s; }
-        .pl-transpose-btn:hover { background:var(--bg2); }
-
-        /* Stacked ("Tabs All") mode: one self-labelled block per planet, stacked
-           vertically - the "classic" formular look. Each row duplicates its label
-           (plain text, no state, safe to copy per block) while the actual
-           input/checkbox/sigma cell is the same shared DOM node used everywhere
-           else, simply reparented in here. */
         .pl-stack { display:flex; flex-direction:column; gap:10px; }
         .pl-stack-block { border-left:4px solid var(--planet-col,var(--border)); padding:4px 0 4px 10px; border-radius:4px; }
-        .pl-stack-block.inactive { opacity:.5; }
-        .pl-stack-row { display:flex; align-items:center; gap:8pxf; padding:2px 0; }
-        .pl-stack-row .pl-stack-label { flex:0 0 180px; color:var(--text2); text-align:right; }
+        /* No opacity here: the nested .pl-planet-head.inactive already dims the head
+           on its own, and the value cells rely on native disabled-input styling -
+           same as in table/transposed/focus mode. An extra opacity on the whole
+           block would compound with the head's own opacity (0.45 x 0.5 = 0.225),
+           making inactive planets look noticeably more faded in stacked mode only. */
+        .pl-stack-row { display:flex; align-items:center; gap:8px; padding:2px 0; }
+        .pl-stack-row .pl-stack-label { flex:0 0 170px; color:var(--text2); text-align:right; }
         .pl-stack-row .pl-cell.wide { flex:1; min-width:0; }
         .pl-stack-row .pl-derived { flex:1; }
 
@@ -1513,7 +1531,7 @@ function rebuildPlanetGrid(){
     planets.forEach(pl=>{
         PT_DEFS.forEach(({key,step,min,max})=>{
             const cell=makeEl('div',{class:'pl-cell compact',id:`plCell_${key}_${pl.pid}`});
-            const fitCb=makeEl('input',{type:'checkbox',title:'Include in fit'});
+            const fitCb=makeEl('input',{type:'checkbox',class:'pl-fit-cb',id:`pFitCb_${key}_${pl.pid}`,title:'Include in fit'});
             const fitKey=`fit${key.charAt(0).toUpperCase()+key.slice(1)}`;
             fitCb.checked=pl[fitKey]??true;
             fitCb.disabled=pl.active===false;
@@ -1563,6 +1581,9 @@ function layoutPlanetGrid(mode,focusPid){
     const grid=el('planetGrid'),stack=el('planetStack'); if(!grid||!stack) return;
     const transposeBtn=el('btnTransposeTable');
     if(transposeBtn) transposeBtn.style.display=(mode==='table'||mode==='transposed')?'':'none';
+    grid.classList.toggle('mode-table',mode==='table');
+    grid.classList.toggle('mode-transposed',mode==='transposed');
+    grid.classList.toggle('mode-focus',mode==='focus');
 
     if(mode==='stacked'){
         grid.style.display='none';
@@ -1576,9 +1597,22 @@ function layoutPlanetGrid(mode,focusPid){
                 const rowWrap=el(`plStackRow_${pl.pid}_${row.key}`); if(!rowWrap) return;
                 const cell=row.kind==='fit'?el(`plCell_${row.key}_${pl.pid}`):el(`pDerived_${row.key}_${pl.pid}`);
                 if(!cell) return;
+                if(row.kind==='fit'){
+                    // Checkbox goes *before* the label (classic reading order:
+                    // checkbox - label - value), as a direct flex child of the row.
+                    // Must explicitly reset display/grid-position here: a previous
+                    // visit to 'focus' mode leaves non-focused planets' checkboxes
+                    // with display:none, which otherwise persists forever since
+                    // nothing else in this branch touches the checkbox itself.
+                    const cb=el(`pFitCb_${row.key}_${pl.pid}`),label=rowWrap.querySelector('.pl-stack-label');
+                    if(cb){
+                        if(cb.parentElement!==rowWrap) rowWrap.insertBefore(cb,label);
+                        cb.style.display=''; cb.style.gridRow=''; cb.style.gridColumn='';
+                    }
+                    cell.classList.add('wide'); cell.classList.remove('compact');
+                }
                 if(cell.parentElement!==rowWrap) rowWrap.appendChild(cell);
                 cell.style.display='';
-                if(row.kind==='fit'){ cell.classList.add('wide'); cell.classList.remove('compact'); }
             });
         });
         return;
@@ -1589,7 +1623,7 @@ function layoutPlanetGrid(mode,focusPid){
     const nParams=ROW_DEFS.length;
     grid.style.gridTemplateColumns = mode==='transposed'
         ? `130px repeat(${nParams}, minmax(90px,130px))`
-        : mode==='focus' ? `130px 1fr` : `130px repeat(${Math.max(planets.length,1)}, minmax(90px,130px))`;
+        : mode==='focus' ? `22px 130px 1fr` : `130px repeat(${Math.max(planets.length,1)}, minmax(90px,130px))`;
 
     planets.forEach((pl,i)=>{
         const col=i+1,visible = mode!=='focus' || pl.pid===focusPid;
@@ -1597,7 +1631,7 @@ function layoutPlanetGrid(mode,focusPid){
         if(head){
             if(head.parentElement!==grid) grid.appendChild(head);
             head.style.gridRow    = mode==='transposed' ? col+1 : 1;
-            head.style.gridColumn = mode==='transposed' ? 1 : (mode==='focus' ? 2 : col+1);
+            head.style.gridColumn = mode==='transposed' ? 1 : (mode==='focus' ? 3 : col+1);
             head.style.display = visible ? '' : 'none';
         }
         ROW_DEFS.forEach((row,j)=>{
@@ -1606,11 +1640,22 @@ function layoutPlanetGrid(mode,focusPid){
             if(!cell) return;
             if(cell.parentElement!==grid) grid.appendChild(cell);
             cell.style.gridRow    = mode==='transposed' ? col+1 : rIdx+1;
-            cell.style.gridColumn = mode==='transposed' ? rIdx+1 : (mode==='focus' ? 2 : col+1);
+            cell.style.gridColumn = mode==='transposed' ? rIdx+1 : (mode==='focus' ? 3 : col+1);
             cell.style.display = visible ? '' : 'none';
             if(row.kind==='fit'){
-                cell.classList.toggle('wide', mode==='focus');
-                cell.classList.toggle('compact', mode!=='focus');
+                const cb=el(`pFitCb_${row.key}_${pl.pid}`);
+                if(mode==='focus'){
+                    // Checkbox becomes its own grid item in a dedicated leftmost
+                    // column, sitting before the shared label - same reading order
+                    // as stacked mode.
+                    if(cb&&cb.parentElement!==grid) grid.appendChild(cb);
+                    if(cb){ cb.style.gridRow=rIdx+1; cb.style.gridColumn=1; cb.style.display=visible?'':'none'; }
+                    cell.classList.add('wide'); cell.classList.remove('compact');
+                } else {
+                    if(cb&&cb.parentElement!==cell) cell.appendChild(cb);
+                    if(cb){ cb.style.gridRow=''; cb.style.gridColumn=''; cb.style.display=''; }
+                    cell.classList.add('compact'); cell.classList.remove('wide');
+                }
             }
         });
     });
@@ -1618,7 +1663,7 @@ function layoutPlanetGrid(mode,focusPid){
     ROW_DEFS.forEach((row,j)=>{
         const rIdx=j+1,label=el(`plLabel_${row.key}`); if(!label) return;
         label.style.gridRow    = mode==='transposed' ? 1 : rIdx+1;
-        label.style.gridColumn = mode==='transposed' ? rIdx+1 : 1;
+        label.style.gridColumn = mode==='transposed' ? rIdx+1 : (mode==='focus' ? 2 : 1);
     });
 }
 
