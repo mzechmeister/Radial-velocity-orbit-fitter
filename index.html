@@ -169,25 +169,11 @@
 
         .param-panel { flex:0 0 540px; position:relative; }
         .param-list { display:flex; flex-direction:column; gap:6px; }
-        .param-item { display:grid; grid-template-columns:15px 160px 90px 80px auto; align-items:center; gap:6px; }
-        .param-item label,
-        .pt-label { color:var(--text2); text-align:right; }
-        .param-item input[type=number],
-        .pt-cell input[type=number] { padding:5px 6px; text-align:right; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:5px; }
-        .param-item input[type=number]:focus,
-        .pt-cell input[type=number]:focus { outline:none; border-color:var(--accent2); }
-        .param-item input[type=number] { width:100%; }
-        .param-fit-cb,
-        .pt-cell-top input[type=checkbox] { width:14px; height:14px; cursor:pointer; accent-color:var(--accent2); margin:0; }
-        .param-fit-cb { justify-self:center; }
-        .param-fit-cb:not(:checked)+label { opacity:.35; }
         .param-sigma { font-size:12px; color:var(--text2); font-family:monospace; white-space:nowrap; }
         .derived-row { display:flex; align-items:center; gap:6px; }
         .derived-row .d-label { flex:0 0 160px; font-size:13px; color:var(--text2); text-align:right; display:inline-block; line-height:1.5; }
         .derived-row .d-val { flex:0 0 130px; min-width:0; font-size:15px; font-weight:bold; color:var(--val); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .derived-row .d-val.sm { font-size:12px; }
-        .planet-derived { display:grid; grid-template-columns:15px 160px auto; align-items:center; gap:6px; opacity:.8; }
-        .planet-derived span.d-label { font-size:12px; color:var(--text2); text-align:right; }
         .section-sep { height:1px; background:var(--border); margin:3px 0; }
         .stats-group { display:flex; flex-direction:column; gap:3px; }
         .stats-group-title { font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; opacity:.8; }
@@ -211,12 +197,7 @@
         #ptab_all.active { color:var(--accent); }
         .planet-tab-add { padding:4px 10px; border-radius:6px 6px 0 0; border:1px solid var(--border); background:var(--bg2); color:var(--accent); cursor:pointer; font-size:16px; line-height:1; transition:background .15s; flex-shrink:0; position:sticky; right:0; z-index:2; }
         .planet-tab-add:hover { background:var(--bg3); }
-        .planet-tab-content { border:1px solid var(--border); border-radius:0 6px 6px 6px; background:var(--bg3); padding:8px; }
-        .planet-block { display:none; margin-bottom:6px; } .planet-block.active { display:block; } .planet-block.inactive .planet-body, .planet-block.inactive .planet-name-input { opacity: 0.45; }
-        .planet-header { display:flex; align-items:center; gap:6px; user-select:none; margin-bottom:8px; }
-        .planet-name-input { font-weight:bold; background:none; border:none; border-bottom:1px solid transparent; color:inherit; width:100px; cursor:text; outline:none; padding:0; }
-        .planet-name-input:focus { border-bottom-color:var(--accent2); background:var(--input-bg); }
-        .planet-body { display:flex; flex-direction:column; gap:6px; }
+
         .planet-ctrl { background:none; border:none; cursor:pointer; color:var(--text2); opacity:.6; font-size:14px; padding:0 2px; flex:0 0 auto; transition:opacity .15s; }
         .planet-ctrl:hover { opacity:1; } .planet-ctrl.del:hover { color:#f72585; }
         .pl-suggested-lamp { margin-left:4px; font-size:11px; cursor:help; }
@@ -254,9 +235,6 @@
         .btn-fit-top:hover { filter:brightness(.88); }
         @keyframes fitbtnFit { 0%{content:'⏳ Fitting…';} 50%,100%{content:'⌛ Fitting…';} }
         @keyframes fitbtnGLS { 0%{content:'⏳ Computing…';} 50%,100%{content:'⌛ Computing…';} }
-        .btn-fit:disabled,.btn-fit-top:disabled { opacity:1; filter:none; cursor:wait; }
-        .btn-fit:disabled span,.btn-fit-top:disabled span { display:none; }
-        .btn-fit:disabled::before,.btn-fit-top:disabled::before { content:'⏳ Fitting…'; animation:fitbtnFit 1s step-start infinite; }
         .btn-undo { background:#888; color:#fff; padding:8px 12px; }
         .btn-undo:disabled { opacity:.35; cursor:not-allowed; filter:none; }
         .btn-new, .btn-open { padding:4px 8px; font-size:12px; }
@@ -279,25 +257,30 @@
         .sidebar-close:hover { background:var(--bg3); }
         body:not(.sidebar-mode) .sidebar-close { display:none; }
 
+        /* ---- Planet grid: one permanent DOM tree for header/labels/cells, shared
+           between "table", "transposed" (tabs-all) and "focus" (single planet tab)
+           views. Only grid-row/grid-column/display are toggled in JS; nothing is
+           ever rebuilt or duplicated when merely switching views. ---- */
         #planetTableWrap { overflow-x:auto; display:flex; gap:8px; align-items:flex-start; }
         .btn-add-planet-table { padding:4px 10px; border-radius:6px; border:1px dashed var(--border); background:none; color:var(--accent2); cursor:pointer; font-size:15px; font-weight:bold; line-height:1; transition:background .2s; flex:0 0 auto; }
         .btn-add-planet-table:hover { background:var(--bg3); }
-        .planet-table { display:grid; grid-template-columns:130px repeat(var(--n-planets,1), minmax(90px,130px)); gap:3px 8px; align-items:start; min-width:0; }
-        .pt-corner {} .pt-head { display:flex; align-items:center; justify-content:space-between; padding:3px 4px; font-weight:bold; color:var(--accent); border-bottom:2px solid var(--border); gap:3px; }
-        .pt-head input.planet-name-input { width:65px; }
-        .pt-label { padding:2px 4px 2px 0; white-space:nowrap; border-right:1px solid var(--border); align-self:center; }
-        .pt-label.sep { border-top:1px solid var(--border); padding-top:5px; margin-top:3px; }
-        .pt-cell { padding:1px 2px; display:flex; flex-direction:column; gap:1px; }
-        .pt-cell-top { display:flex; align-items:center; gap:3px; }
-        .pt-cell-top input[type=checkbox] { flex:0 0 auto; }
-        .pt-cell-top input[type=number] { flex:1; min-width:0; }
-        .pt-cell .param-sigma { text-align:right; min-height:13px; }
-        .pt-derived,
-        .planet-derived span.d-val { font-size:12px; color:var(--val); font-family:monospace; }
-        .pt-derived { padding:1px 3px; align-self:center; }
+        .pl-grid { display:grid; gap:3px 8px; align-items:start; min-width:0; }
+        .pl-corner {}
+        .pl-planet-head { display:flex; align-items:center; justify-content:space-between; padding:3px 4px; font-weight:bold; color:var(--accent); border-bottom:2px solid var(--planet-col,var(--border)); gap:3px; }
+        .pl-planet-head input.planet-name-input { font-weight:bold; background:none; border:none; border-bottom:1px solid transparent; color:inherit; width:65px; cursor:text; outline:none; padding:0; }
+        .pl-planet-head input.planet-name-input:focus { border-bottom-color:var(--accent2); background:var(--input-bg); }
+        .pl-planet-head input[type=checkbox] { accent-color:var(--planet-col,var(--accent2)); width:13px; height:13px; cursor:pointer; flex-shrink:0; }
+        .pl-param-label { padding:2px 4px 2px 0; white-space:nowrap; border-right:1px solid var(--border); align-self:center; color:var(--text2); }
+        .pl-cell { padding:1px 2px; display:grid; gap:1px; }
+        .pl-cell.compact { grid-template-columns:1fr auto; grid-template-areas:"input cb" "sigma sigma"; }
+        .pl-cell.wide { grid-template-columns:auto 1fr auto; grid-template-areas:"cb input sigma"; align-items:center; }
+        .pl-cell input[type=checkbox] { grid-area:cb; width:14px; height:14px; cursor:pointer; accent-color:var(--accent2); margin:0; justify-self:center; }
+        .pl-cell input[type=number] { grid-area:input; padding:5px 6px; text-align:right; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:5px; width:100%; min-width:0; }
+        .pl-cell input[type=number]:focus { outline:none; border-color:var(--accent2); }
+        .pl-cell .param-sigma { grid-area:sigma; text-align:right; min-height:13px; }
+        .pl-derived { padding:1px 3px; align-self:center; font-size:12px; color:var(--val); font-family:monospace; }
 
         .planet-view-bar { display:flex; align-items:center; gap:6px; margin-bottom:4px; font-size:12px; }
-        #planetTabView, #planetTableView { min-height:120px; }
         .inset-box { background:var(--bg3); border:1px solid var(--border); border-radius:6px; padding:6px 8px; }
 
         .panel-slot-header { display:flex; align-items:center; gap:8px; user-select:none; margin-bottom:0; cursor:grab; }
@@ -466,21 +449,21 @@
                 </select>
             </div>
 
+            <!-- Planets: single permanent #planetGrid DOM tree shared between "table"
+                 (planets as columns), "transposed" (tabs-all: planets as rows) and
+                 "focus" (single planet tab: one column stretched) views. The view
+                 buttons and the tab bar only trigger layoutPlanetGrid()/rebuildPlanetGrid()
+                 - no duplicated nodes, no per-view sync functions needed anymore. -->
             <div class="stats-group inset-box">
                 <div class="stats-group-title">Planets</div>
                 <div class="planet-view-bar">
                     <button class="btn-view" id="btnPlanetViewTab">≡ Tabs</button>
                     <button class="btn-view active" id="btnPlanetViewTable">⊞ Table</button>
                 </div>
-                <div id="planetTabView" style="display:none;">
-                    <div class="planet-tab-bar" id="planetTabBar"></div>
-                    <div class="planet-tab-content"><div id="planetBlocks"></div></div>
-                </div>
-                <div id="planetTableView">
-                    <div id="planetTableWrap">
-                        <div class="planet-table" id="planetTable"></div>
-                        <button class="btn-add-planet-table" id="btnAddPlanetTable" title="Add planet">+</button>
-                    </div>
+                <div class="planet-tab-bar" id="planetTabBar"></div>
+                <div id="planetTableWrap">
+                    <div class="pl-grid" id="planetGrid"></div>
+                    <button class="btn-add-planet-table" id="btnAddPlanetTable" title="Add planet">+</button>
                 </div>
             </div>
 
@@ -528,7 +511,6 @@
         <div id="statusMsg"></div>
     </div>
 </div>
-
 <script>
 'use strict';
 const MSUN=1.989e30,MJUP=1.898e27,MEAR=5.972e24,AU=1.496e11,G=6.674e-11,DAY=86400;
@@ -540,6 +522,9 @@ const SYMBOLS_UNICODE=['●','■','◆','▲','▼','✚','✖','★'];
 const PLANET_COLORS =['#f72585','#a0ff78','#ffbe0b','#80ffdb','#fb5607','#7209b7'];
 const PLANET_LETTERS='bcdefghijklmnopqrstuvwxyz';
 
+// PT_DEFS: the five fitted Keplerian parameters. ROW_DEFS extends this with the two
+// read-only derived rows (mass, semi-major axis) so the planet grid can iterate all
+// seven rows uniformly when computing grid-row positions / building labels.
 const PT_DEFS=[
     {key:'P',    step:0.1,  min:null,max:null},
     {key:'K',    step:1,    min:null,max:null},
@@ -547,9 +532,12 @@ const PT_DEFS=[
     {key:'omega',step:1,    min:null,max:null},
     {key:'t0',   step:0.1,  min:null,max:null},
 ];
+const ROW_DEFS=[...PT_DEFS.map(d=>({...d,kind:'fit'})),{key:'mass',kind:'derived'},{key:'sma',kind:'derived'}];
 function ptLabelHtml(key){
     const KU=getKUnit();
-    return{P:'<em>P</em> [days]',K:`<em>K</em> [${KU}]`,e:'<em>e</em>',omega:'<em>ω</em> [°]',t0:tOmegaLabel()}[key];
+    const labels={P:'<em>P</em> [days]',K:`<em>K</em> [${KU}]`,e:'<em>e</em>',omega:'<em>ω</em> [°]',t0:tOmegaLabel(),
+        mass:'<em>m</em>&thinsp;sin&thinsp;<em>i</em>',sma:'<em>a</em>&thinsp;sin&thinsp;<em>i</em> [au]'};
+    return labels[key];
 }
 
 let planets=[],nextPlanetId=1,activePlanetPid=null;
@@ -600,7 +588,9 @@ function getDsUnit(ds){ return el(`rvUnit_${ds.id}`)?.value||ds.rvUnit||'m/s'; }
 function jdToIso(jd){ if(!isFinite(jd)||jd<1) return '—'; return new Date((jd-2440587.5)*86400000).toISOString().slice(0,19).replace('T',' '); }
 
 function tOmegaLabel(){ const b=getGlobalBJD0()?'− BJD0 ':''; return `<em>t</em><sub><em>ω</em></sub> ${b}[days]`; }
-function updateT0Labels(){ planets.forEach(pl=>{ const inp=el(`pT0_${pl.pid}`); if(!inp) return; const lbl=inp.closest('.param-item')?.querySelector('label'); if(lbl) lbl.innerHTML=tOmegaLabel(); }); }
+// Only one shared t0 label node exists now (plLabel_t0), so refreshing it is a single
+// element update instead of a loop over every planet's own label copy.
+function updateT0Labels(){ const lbl=el('plLabel_t0'); if(lbl) lbl.innerHTML=tOmegaLabel(); }
 
 function xAxisLabel(slot){
     const bjd0=getGlobalBJD0();
@@ -610,8 +600,6 @@ function xAxisLabel(slot){
     return 'Time <i>t</i> [days]';
 }
 function yAxisLabel(slot){
-    // When phase-folded, the plotted RV already has all *other* active planet signals
-    // subtracted (see buildTraces/subtractOtherPlanets), so label it accordingly.
     const KU=getKUnit();
     if(slot.foldPid!==null){ const pl=planets.find(p=>p.pid===slot.foldPid); return `RV (${pl?.name||''}) [${KU}]`; }
     return `RV [${KU}]`;
@@ -646,26 +634,14 @@ function resizeAllPlots(){
     refreshGLSOverlays();
 }
 
+// Writes the five fitted parameter values from the planet object into the single set
+// of shared #planetGrid inputs. There is only ever one input per parameter per planet
+// now (no more separate tab/table copies), so there is nothing left to keep in sync.
 function syncPlanetToDOM(pl){
     const KU=getKUnit();
-    setNumVal(`pP_${pl.pid}`,    pl.P,              6);
-    setNumVal(`pK_${pl.pid}`,    fromMs(pl.K_ms,KU),4);
-    setNumVal(`pE_${pl.pid}`,    pl.e,              6);
-    setNumVal(`pOmega_${pl.pid}`,pl.omega_deg,      2);
-    setNumVal(`pT0_${pl.pid}`,   pl.t0,             4);
-    const set=(k,v,d)=>{ const e=el(`pt_${k}_${pl.pid}`); if(e) e.value=isFinite(v)?v.toFixed(d):''; };
+    const set=(key,v,d)=>{ const e=el(`pInput_${key}_${pl.pid}`); if(e) e.value=isFinite(v)?v.toFixed(d):''; };
     set('P',pl.P,6); set('K',fromMs(pl.K_ms,KU),4); set('e',pl.e,6);
     set('omega',pl.omega_deg,2); set('t0',pl.t0,4);
-}
-function syncTableToDOM(pid){
-    const pl=planets.find(p=>p.pid===pid); if(!pl) return;
-    const KU=getKUnit();
-    pl.P        = parseFloat(el(`pt_P_${pid}`)?.value)    ||0;
-    pl.K_ms     = toMs(parseFloat(el(`pt_K_${pid}`)?.value)||0,KU);
-    pl.e        = parseFloat(el(`pt_e_${pid}`)?.value)    ||0;
-    pl.omega_deg= parseFloat(el(`pt_omega_${pid}`)?.value)||0;
-    pl.t0       = parseFloat(el(`pt_t0_${pid}`)?.value)   ||0;
-    syncPlanetToDOM(pl);
 }
 
 function getProjectName(){ return el('projectName').value.trim()||'untitled'; }
@@ -875,8 +851,6 @@ function _buildPlotBody(slot,body){
     clipSel.value=slot.clippedStyle;
     clipSel.addEventListener('change',()=>{ slot.clippedStyle=clipSel.value; updatePlotSlot(sid); });
     optRow.appendChild(clipSel);
-    // Clip mode toggle: while active, clicking a data point in either the RV or the
-    // residuals panel toggles its clipped status instead of marking it.
     const clipModeBtn=makeEl('button',{class:'btn-view',id:`clipModeBtn_${sid}`,text:'✂️ Clip mode',title:'Click points to clip/un-clip them'});
     clipModeBtn.classList.toggle('active',slot.clipMode);
     clipModeBtn.addEventListener('click',()=>toggleClipMode(sid));
@@ -953,7 +927,6 @@ function removePanel(sid){
         if(state.rsL&&eRs) try{eRs.removeListener('plotly_relayout',state.rsL);}catch(e){}
         delete _slotSyncState[sid];
     }
-    // Clean up any leftover hover-ring overlay traces for this slot's plots.
     [`plotRV_${sid}`,`plotRes_${sid}`].forEach(pid=>{ const d=el(pid); if(d) _hideClipHoverRing(d); });
     panels=panels.filter(p=>p.sid!==sid);
     el(`panelSlot_${sid}`)?.remove();
@@ -1005,8 +978,6 @@ function _attachLegendClickHandler(sid){
     slot._legendClickBound=true;
 }
 
-// Clip mode: toggles a visual cursor + per-point click behaviour that clips/un-clips
-// the data point under the cursor, for both the RV and the residuals panel of a slot.
 function toggleClipMode(sid){
     const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot) return;
     slot.clipMode=!slot.clipMode;
@@ -1015,7 +986,6 @@ function toggleClipMode(sid){
     if(!slot.clipMode){ const d=el(`plotRV_${sid}`); if(d) _hideClipHoverRing(d); const d2=el(`plotRes_${sid}`); if(d2) _hideClipHoverRing(d2); }
 }
 
-// Copies a short human-readable summary of the clicked point (incl. calendar date) to clipboard.
 function copyPointInfoToClipboard(dsId,pt){
     const ds=dsById(dsId); if(!ds) return;
     const dateStr=pt.customdata?.[2]??'—',lineNum=pt.customdata?.[0]??'?';
@@ -1026,8 +996,6 @@ function copyPointInfoToClipboard(dsId,pt){
     );
 }
 
-// Adds/updates a single extra trace that draws a red open-ring marker on the hovered
-// point, previewing which point would be hit by a click while in clip mode.
 function _showClipHoverRing(div,pt){
     if(!div?.data) return;
     const ring={x:[pt.x],y:[pt.y],mode:'markers',type:'scatter',name:'',showlegend:false,hoverinfo:'skip',
@@ -1046,10 +1014,7 @@ function _attachPointClickHandler(sid){
     const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot||slot._pointClickBound) return;
     [`plotRV_${sid}`,`plotRes_${sid}`].forEach(pid=>{
         const div=el(pid);
-        // Skip divs that Plotly hasn't initialized yet (e.g. the residuals div when
-        // "Show residuals" is off) - such plain DOM elements have no .on() method.
         if(!div||typeof div.on!=='function') return;
-        // Prevent Plotly from clearing hover while a point is marked
         div.on('plotly_beforehover', () => markedPoint ? false : undefined);
         div.on('plotly_click',ev=>{
             const pt=ev.points?.[0]; if(!pt||!pt.customdata) return;
@@ -1136,8 +1101,6 @@ function updatePlotSlot(sid){
     saveToSession();
 }
 
-// Simple local-maximum peak finder on the periodogram, used to offer secondary peaks
-// for quick assignment to a new or existing planet. Not scientifically rigorous.
 function findLocalPeaks(periods,power,maxPeaks=8,minSeparationFactor=1.2){
     const candidates=[],n=power.length;
     for(let i=0;i<n;i++){
@@ -1168,8 +1131,8 @@ function buildOtherPeaksTrace(cache,xFreq){
         x:others.map(pk=>xFreq?1/pk.period:pk.period),
         y:others.map(pk=>pk.power),
         mode:'markers',type:'scatter',name:'Other peaks',showlegend:false,meta:'otherPeaks',
-        customdata:others.map(pk=>pk.period), // Flat array for click handler
-        text:others.map(pk=>pk.period.toFixed(5)), // Period value for hover
+        customdata:others.map(pk=>pk.period),
+        text:others.map(pk=>pk.period.toFixed(5)),
         marker:{symbol:'circle-open',size:11,color:'#ffbe0b',line:{width:2}},
         hovertemplate:xFreq?`<i>P</i> = %{text} d<br><i>f</i> = %{x:.6f} d⁻¹<br>power = %{y:.4f}<extra>Peak</extra>`:`<i>P</i> = %{x:.5f} d<br>power = %{y:.4f}<extra>Peak</extra>`
     };
@@ -1191,8 +1154,6 @@ function setGLSSelectedPeriod(sid,period,power){
     slot._selectedPeriod=period; slot._selectedPower=power;
     renderGLSSlot(sid);
 }
-// Target-selection UI: with few planets, direct buttons are faster than a dropdown;
-// with many planets a dropdown keeps the row compact.
 const GLS_DIRECT_BUTTON_THRESHOLD=4;
 function renderGLSSelectionRow(sid){
     const container=el(`glsPeakAssign_${sid}`); if(!container) return;
@@ -1329,7 +1290,7 @@ function applyGLSSuggestionsToPlaceholders(sid){
         pl.P=period; pl.active=false; pl.suggested=true; pl.isPlaceholder=false;
         syncPlanetToDOM(pl); changed=true;
     });
-    if(changed){ rebuildPlanetTabs(); if(_planetView==='table') buildPlanetTable(); rebuildGLSSubtractRows(); rebuildFoldSelects(); }
+    if(changed){ rebuildPlanetGrid(); rebuildGLSSubtractRows(); rebuildFoldSelects(); }
 }
 
 function updateGLSSlot(sid){
@@ -1366,7 +1327,6 @@ function _registerGLSListeners(sid){
         if(meta==='otherPeaks') period=pt.customdata;
         else if(meta==='mainPeak') period=slot.xAxis==='freq'?1/pt.x:pt.x;
         else if(pt.curveNumber===0){
-            // Click on the raw power curve itself sets the marker at the exact clicked period.
             period=slot.xAxis==='freq'?1/pt.x:pt.x;
         }
         else return;
@@ -1390,7 +1350,7 @@ function updateAllPanels(){
     el('rvModelCallCount').textContent=rvModelCallCount.toLocaleString();
     panels.forEach(p=>{ if(p.type==='plot') updatePlotSlot(p.sid); else {
             if(p.autoUpdate !== false) {
-                p.stale = false; // Mark as current immediately
+                p.stale = false;
                 updateGLSSlot(p.sid);
             } else {
                 p.stale = true;
@@ -1412,7 +1372,7 @@ function newProject(){
     if(!confirm('Start a new project? Unsaved changes will be lost.')) return;
     datasets.forEach(ds=>el(`pane_${ds.id}`)?.remove());
     datasets=[]; nextId=1; activeId=null;
-    ['dsTabs','dsPanes','planetBlocks','planetTabBar','planetTable','panelSlotsContainer'].forEach(id=>{ const e=el(id); if(e) e.innerHTML=''; });
+    ['dsTabs','dsPanes','planetGrid','planetTabBar','panelSlotsContainer'].forEach(id=>{ const e=el(id); if(e) e.innerHTML=''; });
     const instTbl=el('instTable'); if(instTbl) instTbl.innerHTML='';
     planets=[]; nextPlanetId=1; activePlanetPid=null;
     markedPoint=null;
@@ -1429,94 +1389,146 @@ function newProject(){
     showMsg('New project started.',true);
 }
 
+// ---- Planet grid: shared DOM for table / transposed / focus views ----
+// mode: 'table' (planets = columns, params = rows), 'transposed' (tabs-all: planets =
+// rows, params = columns), 'focus' (single planet tab: one stretched column, params = rows)
+function currentGridMode(){
+    if(_planetView==='table') return{mode:'table',focusPid:null};
+    return activePlanetPid==='all' ? {mode:'transposed',focusPid:null} : {mode:'focus',focusPid:activePlanetPid};
+}
+
+// Writes a changed cell's raw input value back into the planet object, then refreshes
+// the DOM (syncPlanetToDOM) so derived/related fields (if any) stay consistent.
+function syncCellToPlanet(pid,key,rawValue){
+    const pl=planets.find(p=>p.pid===pid); if(!pl) return;
+    const KU=getKUnit(),v=parseFloat(rawValue)||0;
+    if(key==='P') pl.P=v;
+    else if(key==='K') pl.K_ms=toMs(v,KU);
+    else if(key==='e') pl.e=v;
+    else if(key==='omega') pl.omega_deg=v;
+    else if(key==='t0') pl.t0=v;
+    syncPlanetToDOM(pl);
+}
+
 function onPlanetActiveToggle(pid,checked){
     const pl=planets.find(p=>p.pid===pid); if(!pl) return;
-    pl.active=checked;
+    // Defensive: if a caller ever forgets to pass `checked`, fall back to reading the
+    // actual checkbox state rather than silently writing `undefined` into pl.active
+    // (undefined !== false evaluates truthy everywhere else, which would make the
+    // planet stay "active" even though its checkbox looks unchecked).
+    pl.active=checked??getChecked(`pActive_${pid}`,true);
     pl.suggested=false; // user explicitly decided -> no longer an unconfirmed suggestion
-    // The tab-view and table-view active checkboxes share the same id (only one view is
-    // visible at a time), so getElementById would always hit the same one regardless of
-    // which was actually clicked. Sync all same-id checkboxes explicitly instead.
-    document.querySelectorAll(`[id="pActive_${pid}"]`).forEach(cb=>{ cb.checked=pl.active; });
-    el(`planetBlock_${pid}`)?.classList.toggle('inactive',!pl.active);
-    el(`pBody_${pid}`)?.querySelectorAll('input,select').forEach(e=>e.disabled=!pl.active);
-    // Rebuild tabs/table so the 💡 suggestion lamp (if any) disappears now that it's confirmed.
-    rebuildPlanetTabs(); if(_planetView==='table') buildPlanetTable();
+    const cb=el(`pActive_${pid}`); if(cb) cb.checked=pl.active;
+    el(`plHead_${pid}`)?.classList.toggle('inactive',!pl.active);
+    ROW_DEFS.filter(r=>r.kind==='fit').forEach(({key})=>{
+        const cell=el(`plCell_${key}_${pid}`);
+        cell?.querySelectorAll('input').forEach(e=>e.disabled=!pl.active);
+    });
+    rebuildPlanetGrid(); // rebuild so the 💡 suggestion lamp (if any) disappears
     rebuildGLSSubtractRows(); rebuildFoldSelects(); clearErrors(); updateAllPanels(); refreshGLSOverlays();
 }
 
 function setPlanetView(view){
     _planetView=view;
-    el('planetTabView').style.display   =view==='tabs' ?'':'none';
-    el('planetTableView').style.display =view==='table'?'':'none';
     el('btnPlanetViewTab').classList.toggle('active',   view==='tabs');
     el('btnPlanetViewTable').classList.toggle('active', view==='table');
-    if(view==='table') buildPlanetTable();
+    el('planetTabBar').style.display = view==='tabs' ? '' : 'none';
+    const{mode,focusPid}=currentGridMode();
+    layoutPlanetGrid(mode,focusPid);
 }
 
-function buildPlanetTable(){
-    const tbl=el('planetTable'); tbl.innerHTML='';
-    const n=planets.length; if(!n) return;
-    tbl.style.setProperty('--n-planets',n);
-    tbl.appendChild(makeEl('div',{class:'pt-corner'}));
-    planets.forEach((pl,i)=>{
+// Full rebuild: only needed when the set of planets changes (add/remove) or a
+// suggestion-lamp needs to appear/disappear. Pure view switches never call this -
+// they only call layoutPlanetGrid(), which is cheap (no DOM creation).
+function rebuildPlanetGrid(){
+    const grid=el('planetGrid'); if(!grid) return;
+    grid.innerHTML='';
+    grid.appendChild(makeEl('div',{class:'pl-corner'}));
+
+    planets.forEach(pl=>{
         const col=pl.color;
-        const nameInp=makeEl('input',{class:'planet-name-input',id:`ptName_${pl.pid}`,value:pl.name,style:{color:col}});
+        const head=makeEl('div',{class:'pl-planet-head',id:`plHead_${pl.pid}`,style:{'--planet-col':col}});
+        if(pl.active===false) head.classList.add('inactive');
+        const activeCb=makeEl('input',{type:'checkbox',id:`pActive_${pl.pid}`,title:'Enable/disable'});
+        activeCb.checked=pl.active!==false;
+        activeCb.addEventListener('change',()=>onPlanetActiveToggle(pl.pid,activeCb.checked));
+        const nameInp=makeEl('input',{class:'planet-name-input',id:`pName_${pl.pid}`,value:pl.name,style:{color:col}});
         nameInp.addEventListener('change',()=>onPlanetRename(pl.pid,nameInp.value));
-        const activeCb=makeEl('input',{type:'checkbox',id:`pActive_${pl.pid}`,style:{accentColor:col,width:'13px',height:'13px',cursor:'pointer',flexShrink:'0'}});
-        activeCb.checked=pl.active!==false; activeCb.addEventListener('change',()=>onPlanetActiveToggle(pl.pid,activeCb.checked));
-        const delBtn=makeEl('button',{class:'planet-ctrl del',title:'Remove',text:'×',style:{fontSize:'11px',padding:'0 2px'}});
-        delBtn.addEventListener('click',()=>removePlanet(pl.pid));
-        const head=makeEl('div',{class:'pt-head',style:{borderBottomColor:col}});
-        head.appendChild(activeCb); head.appendChild(nameInp);
+        nameInp.addEventListener('keydown',e=>{ if(e.key==='Enter') nameInp.blur(); });
+        const delBtn=makeEl('button',{class:'planet-ctrl del',title:'Remove planet',text:'×'});
+        delBtn.addEventListener('click',e=>{ e.stopPropagation(); removePlanet(pl.pid); });
+        head.append(activeCb,nameInp,delBtn);
         if(pl.suggested) head.appendChild(makeEl('span',{class:'pl-suggested-lamp',text:'💡',title:'Suggested period from GLS peak — activate to confirm'}));
-        head.appendChild(delBtn);
-        tbl.appendChild(head);
+        grid.appendChild(head);
     });
-    PT_DEFS.forEach(({key,step,min,max})=>{
-        tbl.appendChild(makeEl('div',{class:'pt-label',html:ptLabelHtml(key)}));
-        planets.forEach(pl=>{
+
+    ROW_DEFS.forEach(({key})=>grid.appendChild(makeEl('div',{class:'pl-param-label',id:`plLabel_${key}`,html:ptLabelHtml(key)})));
+
+    const KU=getKUnit();
+    planets.forEach(pl=>{
+        PT_DEFS.forEach(({key,step,min,max})=>{
+            const cell=makeEl('div',{class:'pl-cell compact',id:`plCell_${key}_${pl.pid}`});
+            const fitCb=makeEl('input',{type:'checkbox',title:'Include in fit'});
             const fitKey=`fit${key.charAt(0).toUpperCase()+key.slice(1)}`;
-            const ptId=`pt_${key}_${pl.pid}`;
-            const KU=getKUnit();
-            let val=key==='K'?fromMs(pl.K_ms||0,KU):key==='omega'?pl.omega_deg:key==='t0'?pl.t0:pl[key]??0;
-            const inp=makeEl('input',{type:'number',id:ptId,value:String(val),step:String(step),
-                ...(min!=null?{min:String(min)}:{}),
-                ...(max!=null?{max:String(max)}:{})});
-            inp.addEventListener('change',()=>{ syncTableToDOM(pl.pid); updateAllPanels(); });
+            fitCb.checked=pl[fitKey]??true;
+            fitCb.disabled=pl.active===false;
+            fitCb.addEventListener('change',()=>{ pl[fitKey]=fitCb.checked; });
+            const inp=makeEl('input',{type:'number',id:`pInput_${key}_${pl.pid}`,step:String(step),
+                ...(min!=null?{min:String(min)}:{}),...(max!=null?{max:String(max)}:{})});
+            inp.disabled=pl.active===false;
+            inp.addEventListener('change',()=>{ syncCellToPlanet(pl.pid,key,inp.value); updateAllPanels(); });
             inp.addEventListener('keydown',e=>{ if(e.key==='Enter') doFit(); });
             if(key==='P') inp.addEventListener('change',refreshGLSOverlays);
-            const fitCb=makeEl('input',{type:'checkbox',title:'Include in fit'});
-            fitCb.checked=pl[fitKey]??true;
-            fitCb.addEventListener('change',()=>{
-                pl[fitKey]=fitCb.checked;
-            });
-            const topRow=makeEl('div',{class:'pt-cell-top'});
-            topRow.appendChild(inp); topRow.appendChild(fitCb);
-            const sigSpan=makeEl('span',{class:'param-sigma',id:`ptSig_${key}_${pl.pid}`});
-            const cell=makeEl('div',{class:'pt-cell'});
-            cell.appendChild(topRow); cell.appendChild(sigSpan);
-            tbl.appendChild(cell);
+            const sig=makeEl('span',{class:'param-sigma',id:`pSig_${key}_${pl.pid}`});
+            cell.append(fitCb,inp,sig);
+            grid.appendChild(cell);
         });
+        grid.appendChild(makeEl('div',{class:'pl-derived',id:`pDerived_mass_${pl.pid}`,text:'—'}));
+        grid.appendChild(makeEl('div',{class:'pl-derived',id:`pDerived_sma_${pl.pid}`,text:'—'}));
     });
-    tbl.appendChild(makeEl('div',{class:'pt-label sep',html:'<em>m</em>&thinsp;sin&thinsp;<em>i</em>'}));
-    planets.forEach(pl=>tbl.appendChild(makeEl('div',{class:'pt-derived',id:`ptMass_${pl.pid}`,text:'—'})));
-    tbl.appendChild(makeEl('div',{class:'pt-label',html:'<em>a</em>&thinsp;sin&thinsp;<em>i</em> [au]'}));
-    planets.forEach(pl=>tbl.appendChild(makeEl('div',{class:'pt-derived',id:`ptSma_${pl.pid}`,text:'—'})));
+
     planets.forEach(pl=>syncPlanetToDOM(pl));
-    if(_lastSigmasFull) updateTableErrors(_lastSigmasFull);
+    if(_lastSigmasFull) displayErrors(_lastSigmasFull);
+    updateDerived();
+    const{mode,focusPid}=currentGridMode();
+    layoutPlanetGrid(mode,focusPid);
 }
 
-function updateTableErrors(sigmas){
-    const KU=getKUnit();
-    const fmt=(v,isRV,isOmega)=>{ if(!v||!isFinite(v)) return ''; if(isOmega) return `±${fmtSig3(v*180/Math.PI)}°`; if(isRV) return `±${fmtSig3(fromMs(v,KU))}`; return `±${fmtSig3(v)}`; };
-    planets.forEach((pl,i)=>{ const b=i*5; [['P',0,false,false],['K',1,true,false],['e',2,false,false],['omega',3,false,true],['t0',4,false,false]].forEach(([k,off,isRV,isOmega])=>{ const s=el(`ptSig_${k}_${pl.pid}`); if(s) s.textContent=fmt(sigmas[b+off],isRV,isOmega); }); });
-}
-function updateTableDerived(){
-    planets.forEach(pl=>{
-        const m=el(`ptMass_${pl.pid}`),s=el(`ptSma_${pl.pid}`);
-        const mSrc=el(`pMass_${pl.pid}`),sSrc=el(`pSma_${pl.pid}`);
-        if(m&&mSrc) m.textContent=mSrc.textContent;
-        if(s&&sSrc) s.textContent=sSrc.textContent;
+// Cheap re-layout: only sets grid-row/grid-column/display/cell-mode. Called on every
+// view/tab switch; never creates or destroys any DOM node.
+function layoutPlanetGrid(mode,focusPid){
+    const grid=el('planetGrid'); if(!grid) return;
+    const nParams=ROW_DEFS.length;
+    grid.style.gridTemplateColumns = mode==='transposed'
+        ? `130px repeat(${nParams}, minmax(90px,130px))`
+        : mode==='focus' ? `130px 1fr` : `130px repeat(${Math.max(planets.length,1)}, minmax(90px,130px))`;
+
+    planets.forEach((pl,i)=>{
+        const col=i+1,visible = mode!=='focus' || pl.pid===focusPid;
+        const head=el(`plHead_${pl.pid}`);
+        if(head){
+            head.style.gridRow    = mode==='transposed' ? col+1 : 1;
+            head.style.gridColumn = mode==='transposed' ? 1 : (mode==='focus' ? 2 : col+1);
+            head.style.display = visible ? '' : 'none';
+        }
+        ROW_DEFS.forEach((row,j)=>{
+            const rIdx=j+1;
+            const cell = row.kind==='fit' ? el(`plCell_${row.key}_${pl.pid}`) : el(`pDerived_${row.key}_${pl.pid}`);
+            if(!cell) return;
+            cell.style.gridRow    = mode==='transposed' ? col+1 : rIdx+1;
+            cell.style.gridColumn = mode==='transposed' ? rIdx+1 : (mode==='focus' ? 2 : col+1);
+            cell.style.display = visible ? '' : 'none';
+            if(row.kind==='fit'){
+                cell.classList.toggle('wide', mode==='focus');
+                cell.classList.toggle('compact', mode!=='focus');
+            }
+        });
+    });
+
+    ROW_DEFS.forEach((row,j)=>{
+        const rIdx=j+1,label=el(`plLabel_${row.key}`); if(!label) return;
+        label.style.gridRow    = mode==='transposed' ? 1 : rIdx+1;
+        label.style.gridColumn = mode==='transposed' ? rIdx+1 : 1;
     });
 }
 
@@ -1589,22 +1601,15 @@ function rebuildPlanetTabs(){
 function _swapPlanets(pidA,pidB){
     const iA=planetIndex(pidA),iB=planetIndex(pidB); if(iA<0||iB<0) return;
     [planets[iA],planets[iB]]=[planets[iB],planets[iA]];
-    const domA=el(`planetBlock_${pidA}`),domB=el(`planetBlock_${pidB}`);
-    const container=el('planetBlocks');
-    if(domA&&domB){
-        const nodes=[...container.children],nA=nodes.indexOf(domA),nB=nodes.indexOf(domB);
-        if(nA<nB){ container.insertBefore(domA,domB.nextSibling); container.insertBefore(domB,nodes[nA]); }
-        else      { container.insertBefore(domB,domA.nextSibling); container.insertBefore(domA,nodes[nB]); }
-    }
-    if(_planetView==='table') buildPlanetTable();
-    rebuildPlanetTabs(); rebuildGLSSubtractRows(); rebuildFoldSelects();
+    rebuildPlanetTabs();
+    const{mode,focusPid}=currentGridMode();
+    layoutPlanetGrid(mode,focusPid); // reordering only needs new grid positions, no rebuild
+    rebuildGLSSubtractRows(); rebuildFoldSelects();
     clearErrors(); updateAllPanels(); refreshGLSOverlays();
 }
 
 function switchPlanetTab(pid){
     activePlanetPid=pid;
-    const showAll=pid==='all';
-    planets.forEach(pl=>{ el(`planetBlock_${pl.pid}`)?.classList.toggle('active',showAll||pl.pid===pid); });
     const allTab=el('ptab_all');
     if(allTab) allTab.classList.toggle('active',pid==='all');
     planets.forEach(pl=>{
@@ -1615,67 +1620,8 @@ function switchPlanetTab(pid){
             tab.style.color=isActive?pl.color:'var(--text2)';
         }
     });
-}
-function _updatePlanetTabDot(pid){
-    const tab=el(`ptab_${pid}`); if(!tab) return;
-    const pl=planets.find(p=>p.pid===pid); if(!pl) return;
-    const dot=tab.querySelector('span'); if(dot) dot.style.opacity=pl.active===false?'.35':'1';
-}
-
-function makePlanetParamRow(pid,fitId,labelHtml,inputId,step,sigId,extra={}){
-    const fitCb=makeEl('input',{type:'checkbox',class:'param-fit-cb',id:fitId,title:'Include in fit'});
-    fitCb.checked=extra.checked??true;
-    fitCb.addEventListener('change',()=>{
-        const pl=planets.find(p=>p.pid===pid);
-        if(pl) pl[fitId.replace(`_${pid}`,'')]=fitCb.checked;
-    });
-    const lbl=makeEl('label',{for:inputId,html:labelHtml});
-    const inp=makeEl('input',{type:'number',id:inputId,step:String(step),value:String(extra.value??0),
-        ...(extra.min!=null?{min:String(extra.min)}:{}),
-        ...(extra.max!=null?{max:String(extra.max)}:{})});
-    inp.addEventListener('change',()=>{
-        const pl=planets.find(p=>p.pid===pid); if(!pl) return;
-        const KU=getKUnit();
-        if(inputId===`pP_${pid}`)     { pl.P=parseFloat(inp.value)||0; syncPlanetToDOM(pl); }
-        if(inputId===`pK_${pid}`)     { pl.K_ms=toMs(parseFloat(inp.value)||0,KU); syncPlanetToDOM(pl); }
-        if(inputId===`pE_${pid}`)     { pl.e=parseFloat(inp.value)||0; syncPlanetToDOM(pl); }
-        if(inputId===`pOmega_${pid}`) { pl.omega_deg=parseFloat(inp.value)||0; syncPlanetToDOM(pl); }
-        if(inputId===`pT0_${pid}`)    { pl.t0=parseFloat(inp.value)||0; syncPlanetToDOM(pl); }
-        if(extra.onChange) extra.onChange();
-        updateAllPanels();
-    });
-    inp.addEventListener('keydown',e=>{ if(e.key==='Enter') doFit(); });
-    const sig=makeEl('span',{class:'param-sigma',id:sigId});
-    const row=makeEl('div',{class:'param-item'});
-    row.appendChild(fitCb); row.appendChild(lbl); row.appendChild(inp); row.appendChild(sig);
-    return row;
-}
-
-function _buildPlanetBlock(pl,col,KU){
-    const pid=pl.pid;
-    const isAll=activePlanetPid==='all';
-    const div=makeEl('div',{class:'planet-block'+((pl.pid===activePlanetPid||isAll)?' active':'')+(pl.active===false?' inactive':''),id:`planetBlock_${pid}`,style:{'--planet-col':col}});
-    const activeCb=makeEl('input',{type:'checkbox',id:`pActive_${pid}`,title:'Enable/disable',style:{accentColor:col,width:'14px',height:'14px',cursor:'pointer',flex:'0 0 auto'}});
-    activeCb.checked=pl.active!==false; activeCb.addEventListener('change',()=>onPlanetActiveToggle(pid,activeCb.checked));
-    const nameInp=makeEl('input',{class:'planet-name-input',id:`pName_${pid}`,value:pl.name,style:{color:col}});
-    nameInp.addEventListener('change',()=>onPlanetRename(pid,nameInp.value));
-    nameInp.addEventListener('keydown',e=>{ if(e.key==='Enter') nameInp.blur(); });
-    const delBtn=makeEl('button',{class:'planet-ctrl del',title:'Remove planet',text:'×'});
-    delBtn.addEventListener('click',e=>{ e.stopPropagation(); removePlanet(pid); });
-    const header=makeEl('div',{class:'planet-header'},[activeCb,nameInp,delBtn]);
-    const pRow=makePlanetParamRow(pid,'fitP_'+pid,'<em>P</em> – Period [days]','pP_'+pid,0.1,'sigP_'+pid,{value:pl.P,checked:pl.fitP??true,onChange:refreshGLSOverlays});
-    const kRow=makePlanetParamRow(pid,'fitK_'+pid,'<em>K</em> – Semi-amplitude','pK_'+pid,1,'sigK_'+pid,{value:fromMs(pl.K_ms||0,KU),checked:pl.fitK??true});
-    const eRow=makePlanetParamRow(pid,'fitE_'+pid,'<em>e</em> – Eccentricity','pE_'+pid,0.01,'sigE_'+pid,{value:pl.e,checked:pl.fitE??true,min:0,max:0.99});
-    const omRow=makePlanetParamRow(pid,'fitOmega_'+pid,'<em>ω</em> – Arg. periastron [°]','pOmega_'+pid,1,'sigOmega_'+pid,{value:pl.omega_deg,checked:pl.fitOmega??true});
-    const t0Row=makePlanetParamRow(pid,'fitT0_'+pid,tOmegaLabel(),'pT0_'+pid,0.1,'sigT0_'+pid,{value:pl.t0,checked:pl.fitT0??true});
-    const massRow=makeEl('div',{class:'planet-derived'});
-    massRow.innerHTML=`<span></span><span class="d-label" style="font-size:12px;"><em>m</em>&thinsp;sin&thinsp;<em>i</em></span><span id="pMass_${pid}" class="d-val" style="font-size:12px;">—</span>`;
-    const smaRow=makeEl('div',{class:'planet-derived'});
-    smaRow.innerHTML=`<span></span><span class="d-label" style="font-size:12px;"><em>a</em>&thinsp;sin&thinsp;<em>i</em> [au]</span><span id="pSma_${pid}" class="d-val" style="font-size:12px;">—</span>`;
-    const body=makeEl('div',{class:'planet-body',id:`pBody_${pid}`},[pRow,kRow,eRow,omRow,t0Row,massRow,smaRow]);
-    if(pl.active===false) body.querySelectorAll('input,select').forEach(e=>e.disabled=true);
-    div.appendChild(header); div.appendChild(body);
-    el('planetBlocks').appendChild(div);
+    const{mode,focusPid}=currentGridMode();
+    layoutPlanetGrid(mode,focusPid);
 }
 
 function addPlanet(opts={}){
@@ -1686,12 +1632,9 @@ function addPlanet(opts={}){
         const suggestion=planets.find(p=>p.suggested);
         if(suggestion){
             suggestion.active=true; suggestion.suggested=false;
-            document.querySelectorAll(`[id="pActive_${suggestion.pid}"]`).forEach(cb=>cb.checked=true);
-            el(`planetBlock_${suggestion.pid}`)?.classList.remove('inactive');
-            el(`pBody_${suggestion.pid}`)?.querySelectorAll('input,select').forEach(e=>e.disabled=false);
-            rebuildPlanetTabs(); if(_planetView==='table') buildPlanetTable();
+            rebuildPlanetTabs(); rebuildPlanetGrid();
             rebuildGLSSubtractRows(); rebuildFoldSelects(); clearErrors(); updateAllPanels(); refreshGLSOverlays();
-            switchPlanetTab(suggestion.pid);
+            if(_planetView==='tabs') switchPlanetTab(suggestion.pid);
             showMsg(`✅ Confirmed suggested planet ${suggestion.name} (P = ${suggestion.P.toFixed(4)} d).`,true);
             return suggestion;
         }
@@ -1717,21 +1660,18 @@ function addPlanet(opts={}){
         fitP:opts.fitP??true,fitK:opts.fitK??true,fitE:opts.fitE??true,
         fitOmega:opts.fitOmega??true,fitT0:opts.fitT0??true,
         active:opts.active??true,glsSubtract:opts.glsSubtract??true,color:col,
-        // Marks a freshly-created planet with no real guidance for P (no explicit value,
-        // no GLS peak yet available) — such a planet is a pure placeholder (e.g. P=5),
-        // eligible for automatic replacement by the first real GLS peak once data arrives.
-        isPlaceholder:opts.isPlaceholder??(opts.P==null&&glsPeriod==null),suggested:opts.suggested??false};    planets.push(pl); activePlanetPid=pid;
-    _buildPlanetBlock(pl,col,KU);
-    rebuildPlanetTabs(); switchPlanetTab(pid);
-    if(_planetView==='table') buildPlanetTable();
+        isPlaceholder:opts.isPlaceholder??(opts.P==null&&glsPeriod==null),suggested:opts.suggested??false};
+    planets.push(pl); activePlanetPid=pid;
+    rebuildPlanetTabs(); rebuildPlanetGrid();
+    if(_planetView==='tabs') switchPlanetTab(pid);
     rebuildGLSSubtractRows(); rebuildFoldSelects();
+    return pl;
 }
 function onPlanetRename(pid,newName){
     const pl=planets.find(p=>p.pid===pid); if(!pl) return;
     pl.name=(newName??'').trim()||defaultPlanetName(planetIndex(pid));
-    const blockInp=el(`pName_${pid}`),tableInp=el(`ptName_${pid}`);
-    if(blockInp&&blockInp.value!==pl.name) blockInp.value=pl.name;
-    if(tableInp&&tableInp.value!==pl.name) tableInp.value=pl.name;
+    const inp=el(`pName_${pid}`);
+    if(inp&&inp.value!==pl.name) inp.value=pl.name;
     rebuildPlanetTabs();
     rebuildGLSSubtractRows(); rebuildFoldSelects();
     updateAllPanelsLight();
@@ -1739,11 +1679,9 @@ function onPlanetRename(pid,newName){
 }
 function removePlanet(pid){
     planets=planets.filter(p=>p.pid!==pid);
-    el(`planetBlock_${pid}`)?.remove();
     if(activePlanetPid===pid) activePlanetPid=planets[0]?.pid||null;
-    rebuildPlanetTabs();
-    if(activePlanetPid) switchPlanetTab(activePlanetPid);
-    if(_planetView==='table') buildPlanetTable();
+    rebuildPlanetTabs(); rebuildPlanetGrid();
+    if(activePlanetPid&&_planetView==='tabs') switchPlanetTab(activePlanetPid);
     rebuildGLSSubtractRows(); rebuildFoldSelects(); clearErrors(); updateAllPanels(); refreshGLSOverlays();
 }
 
@@ -1824,7 +1762,6 @@ function buildDsPreview(id){
         return sortDir*cmp;
     });
     sorted.forEach(({lineIdx,line,isComment,dataIdx:myIdx,tAdj,tRaw,rv,err,iso})=>{
-        // Highlight the row corresponding to the currently marked point (if any).
         const isMarked=!isComment&&markedPoint&&markedPoint.dsId===id&&markedPoint.rowIdx===myIdx;
         const tr=makeEl('tr',{class:isComment?'comment':(isMarked?'marked':'')});
         tr.appendChild(makeEl('td',{class:'pv-linenum',text:String(lineIdx+1)}));
@@ -2163,7 +2100,6 @@ function renderAllDatasetsSummary(){
     summaryPane.appendChild(table);
     dsPanes.appendChild(summaryPane);
 }
-
 const isDark=()=>document.body.getAttribute('data-theme')==='dark';
 function toggleTheme(){ document.body.setAttribute('data-theme',isDark()?'light':'dark'); applyThemeToEditors(); updateAllPanels(); }
 function plotColours(){ return isDark()
@@ -2263,7 +2199,7 @@ function updateStatsBar(id){
 
 function rebuildClipTable(id){
     const ds=dsById(id); if(!ds) return; ds.rawRows=[];
-    if(markedPoint?.dsId===id) markedPoint=null; // row indices are being rebuilt, so any marked point is now invalid
+    if(markedPoint?.dsId===id) markedPoint=null;
     let ln=0;
     for(const line of ds.editor.getValue().trim().split('\n')){
         ln++; const l=line.trim(); if(!l||l.startsWith('#')) continue;
@@ -2409,7 +2345,6 @@ function clampFull(p){
 }
 
 function getFullParamVector(){
-    if(_planetView==='table') planets.forEach(pl=>syncTableToDOM(pl.pid));
     const p=[];
     planets.forEach(pl=>{ p.push(pl.P); p.push(pl.K_ms); p.push(pl.e); p.push(pl.omega_deg*Math.PI/180); p.push(pl.t0); });
     datasets.forEach(ds=>p.push(toMs(getNumVal(`pGamma_${ds.id}`),getKUnit())));
@@ -2492,9 +2427,8 @@ function* nelderMead(initFull,dd,{maxIter=30000,tol=1e-8}={}){
         const ord=sv.map((_,i)=>i).sort((a,b)=>sv[a]-sv[b]); sx=ord.map(i=>sx[i]); sv=ord.map(i=>sv[i]);
         yield{full:clampFull(expandParams(sx[0],full0,flags)),cost:sv[0]};
         // Standard Nelder-Mead termination: relative spread of function values across
-        // the simplex. (Previously this compared sv[0] to an absolute 1e-14 threshold,
-        // which real noisy RV cost values basically never reach -> NM used to always
-        // run the full maxIter budget. This fix makes NM actually converge early.)
+        // the simplex (previously compared to an absolute 1e-14 threshold, which real
+        // noisy RV cost values basically never reach).
         const range=Math.abs(sv[nFree]-sv[0]),scale=(Math.abs(sv[0])+Math.abs(sv[nFree]))/2+1e-300;
         if(range/scale<tol) break;
         const cen=Array(nFree).fill(0).map((_,j)=>sx.slice(0,nFree).reduce((s,p)=>s+p[j],0)/nFree);
@@ -2590,19 +2524,17 @@ function invertMatrix(A){
 function displayErrors(sigmas){
     const KU=getKUnit();
     const fmt=(v,isRV,isOmega)=>{ if(!v||!isFinite(v)) return ''; if(isOmega) return `±${fmtSig3(v*180/Math.PI)}°`; if(isRV) return `±${fmtSig3(fromMs(v,KU))}`; return `±${fmtSig3(v)}`; };
-    planets.forEach((pl,i)=>{ const b=i*5; [['sigP',0,false,false],['sigK',1,true,false],['sigE',2,false,false],['sigOmega',3,false,true],['sigT0',4,false,false]].forEach(([pfx,k,isRV,isOmega])=>{ const e2=el(`${pfx}_${pl.pid}`); if(e2) e2.textContent=fmt(sigmas[b+k],isRV,isOmega); }); });
+    planets.forEach((pl,i)=>{ const b=i*5; [['P',0,false,false],['K',1,true,false],['e',2,false,false],['omega',3,false,true],['t0',4,false,false]].forEach(([key,k,isRV,isOmega])=>{ const e2=el(`pSig_${key}_${pl.pid}`); if(e2) e2.textContent=fmt(sigmas[b+k],isRV,isOmega); }); });
     const gStart=gammaOffset(),jStart=jitterOffset();
     datasets.forEach((ds,idx)=>{
         const e2=el(`sigGamma_${ds.id}`),sig=sigmas[gStart+idx]; if(e2) e2.textContent=(sig&&isFinite(sig))?`±${fmtSig3(fromMs(sig,getKUnit()))}`:'';
         const e3=el(`sigJitter_${ds.id}`),sigJ=sigmas[jStart+idx]; if(e3) e3.textContent=(sigJ&&isFinite(sigJ)&&sigJ>0)?`±${fmtSig3(fromMs(sigJ,getKUnit()))}`:'';
     });
-    if(_planetView==='table') updateTableErrors(sigmas);
 }
 function clearErrors(){
     _lastSigmasFull=null;
-    planets.forEach(pl=>['sigP','sigK','sigE','sigOmega','sigT0'].forEach(pfx=>{ const e2=el(`${pfx}_${pl.pid}`); if(e2) e2.textContent=''; }));
+    planets.forEach(pl=>['P','K','e','omega','t0'].forEach(key=>{ const e2=el(`pSig_${key}_${pl.pid}`); if(e2) e2.textContent=''; }));
     datasets.forEach(ds=>{ const e2=el(`sigGamma_${ds.id}`); if(e2) e2.textContent=''; const e3=el(`sigJitter_${ds.id}`); if(e3) e3.textContent=''; });
-    if(_planetView==='table') planets.forEach(pl=>{ ['P','K','e','omega','t0'].forEach(k=>{ const s=el(`ptSig_${k}_${pl.pid}`); if(s) s.textContent=''; }); });
 }
 
 function computeFitStats(p,dd){
@@ -2647,7 +2579,7 @@ function updateDerived(){
     const unit=el('msiniUnit').value,div=unit==='Mjup'?MJUP:unit==='Mear'?MEAR:MSUN,unitStr=unit==='Mjup'?'M♃':unit==='Mear'?'M⊕':'M☉';
     const sigmas=_lastSigmasFull;
     planets.forEach((pl,i)=>{
-        const massEl=el(`pMass_${pl.pid}`),smaEl=el(`pSma_${pl.pid}`);
+        const massEl=el(`pDerived_mass_${pl.pid}`),smaEl=el(`pDerived_sma_${pl.pid}`);
         const K=p[i*5+1],P_days=p[i*5],e=p[i*5+2],b=i*5;
         const sigK=sigmas?.[b+1]||0,sigP=sigmas?.[b+0]||0,sigE=sigmas?.[b+2]||0;
         let massStr='—',smaStr='—';
@@ -2662,7 +2594,6 @@ function updateDerived(){
         if(massEl) massEl.textContent=massStr;
         if(smaEl)  smaEl.textContent=smaStr;
     });
-    if(_planetView==='table') updateTableDerived();
 }
 
 function autoGuess(){
@@ -2687,8 +2618,6 @@ function timeColor(t,mn,mx){ const f=mx>mn?(t-mn)/(mx-mn):0; return `rgb(${Math.
 function makeScatterTrace(xD,yD,errsD,lineNums,rowIdx,dateStrs,name,marker,KU,opts={}){
     const hasErr=errsD.some(e=>e>0);
     const eY=hasErr?{type:'data',array:errsD.map(e=>e>0?e:null),visible:true,color:marker.color,opacity:marker.opacity,thickness:1,width:1}:undefined;
-    // customdata: [lineNumber, rowIndex, calendarDateString, errSuffixString, "Dataset (#line)" label]
-    // rowIndex is kept for clip/mark click handling; the rest feeds the compact hover text.
     const errStrs=errsD.map(e=>e>0?` ± ${e.toFixed(4)}`:'');
     const dsName=opts.dsName??name;
     const nameLineStrs=lineNums.map(ln=>`${dsName} (#${ln})`);
@@ -2700,8 +2629,6 @@ function makeScatterTrace(xD,yD,errsD,lineNums,rowIdx,dateStrs,name,marker,KU,op
 }
 
 function buildTraces(p,foldPid,P,slot){
-    // Neutral, theme-aware colour used for the summed "Orbit" curve when multiple
-    // planet signals are combined, so it never clashes with an individual planet colour.
     const fontCol=isDark()?'#eee':'#1a1a2e';
     const trRV=[],trRes=[],dd=buildDatasetsData();
     const colorByTime=slot.colorByTime,showClipped=slot.showClipped;
@@ -2728,14 +2655,11 @@ function buildTraces(p,foldPid,P,slot){
             const foldPl=planets.find(pl=>pl.pid===foldPid);
             const pFold=[...p]; planets.forEach((pl,i)=>{ if(pl.active===false||pl.pid!==foldPid) pFold[i*5+1]=0; }); pFold[gammaOffset()]=gamRef;
             const orbitVisible=slot.orbitVisibility['Orbit']??true;
-            // Legend shows the planet name and its period; line colour matches the planet's own colour.
             trRV.push({x:xC,y:xC.map(x=>fromMs(rvModelP(x,pFold,0),plotUnit)),mode:'lines',type:'scatter',name:`${foldPl?.name||''}  (P = ${fmtSig3(P)} d)`,line:{color:foldPl?.color||'#f72585',width:2},visible:orbitVisible});
         }
         else{
             const pOrbit=[...p]; pOrbit[gammaOffset()]=gamRef;
             const orbitVisible=slot.orbitVisibility['Orbit']??true;
-            // Single active planet: sum curve equals that planet's own signal -> reuse its colour.
-            // Multiple active planets: sum curve gets a neutral colour to avoid clashing with any planet colour.
             const orbitColor=activePlanets.length===1?activePlanets[0].color:fontCol;
             trRV.push({x:xCplot,y:xC.map(x=>fromMs(rvModelP(x,pOrbit,0),plotUnit)),mode:'lines',type:'scatter',name:'Orbit',line:{color:orbitColor,width:2},visible:orbitVisible});
             if(activePlanets.length>1){ activePlanets.forEach(pl=>{ const i=planetIndex(pl.pid),col=pl.color; const y=xC.map(x=>fromMs(keplerianRV(x,p[i*5],p[i*5+1],p[i*5+2],p[i*5+3],p[i*5+4]),plotUnit)); const planetVisible=slot.orbitVisibility[pl.name]??'legendonly'; trRV.push({x:xCplot,y,mode:'lines',type:'scatter',name:pl.name,visible:planetVisible,line:{color:col,width:1.5,dash:'dot'}}); }); }
@@ -2750,7 +2674,7 @@ function buildTraces(p,foldPid,P,slot){
         const col=getDsColor(ds,dsIdx),sym=getDsSymbol(ds),opacity=getDsOpacity(ds),sz=getDsSize(ds);
         const dsVisible=slot.hiddenDatasets?.has(ds.id)?'legendonly':true;
         const xD=showDate&&!fold?ts.map(t=>jdToIso(t+bjd0)):fold&&P>0?ts.map(t=>wrapTo(t,P)):ts.slice();
-        const dateStrs=ts.map(t=>jdToIso(t+bjd0)); // always show the real calendar date in hover, regardless of x-axis mode
+        const dateStrs=ts.map(t=>jdToIso(t+bjd0));
         const subtractOtherPlanets=(tsArr,vsArr)=>vsArr.map((v,i)=>{ let rv=v+shift; if(fold) planets.forEach((pl2,pi)=>{ if(pl2.active===false||pl2.pid===foldPid) return; rv-=fromMs(keplerianRV(tsArr[i],p[pi*5],p[pi*5+1],p[pi*5+2],p[pi*5+3],p[pi*5+4]),plotUnit); }); return fromMs(rv,plotUnit); });
         const rvsD=subtractOtherPlanets(ts,rvs),errsD=errs.map(e=>fromMs(e,plotUnit));
         const orb=ts.map(t=>fromMs(fold?rvModelP(t,pFoldRef,0):rvModelP(t,pOrbitRef,0),plotUnit));
@@ -2759,7 +2683,6 @@ function buildTraces(p,foldPid,P,slot){
         const mc=colorByTime?{color:colors,size:sz,symbol:sym,opacity}:{color:col,size:sz,symbol:sym,opacity};
         const mrc=colorByTime?{color:colors,size:Math.max(4,sz-2),symbol:sym,opacity}:{color:col,size:Math.max(4,sz-2),symbol:sym,opacity};
         trRV.push(makeScatterTrace(xD,rvsD,errsD,lineNums,rowIdx,dateStrs,ds.name,mc,KU,{visible:dsVisible,meta:ds.id}));
-        // Residual trace keeps "Res: ..." as internal legend name but hover shows the plain dataset name (no "Res:" prefix).
         trRes.push(makeScatterTrace(xD,res,errsD,lineNums,rowIdx,dateStrs,`Res: ${ds.name}`,mrc,KU,{showlegend:false,visible:dsVisible,meta:ds.id,dsName:ds.name}));
         if(showClipped&&clipped.ts.length>0){
             const xD_c=showDate&&!fold?clipped.ts.map(t=>jdToIso(t+bjd0)):fold&&P>0?clipped.ts.map(t=>wrapTo(t,P)):clipped.ts.slice();
@@ -2774,7 +2697,6 @@ function buildTraces(p,foldPid,P,slot){
     });
     const xResL=showDate&&!fold?jdToIso(xMn+bjd0):xMn,xResR=showDate&&!fold?jdToIso(xMx+bjd0):xMx;
     trRes.push({x:[xResL,xResR],y:[0,0],mode:'lines',type:'scatter',showlegend:false,line:{color:'#555',width:1,dash:'dash'}});
-    // Highlight the single globally marked point, if it belongs to a dataset visible in this slot's RV panel.
     if(markedPoint){
         for(const tr of trRV){
             if(tr.meta!==markedPoint.dsId||!tr.customdata) continue;
@@ -2833,9 +2755,6 @@ function doFit(){
         try{
             const gen=runFit(initP,dd,algo);
             let result=gen.next(),steps=0,batchStart=performance.now(),lastMsgTime=0;
-            // Drive the generator step by step; periodically await a 0ms timeout so the
-            // browser can process the Cancel click, and periodically refresh the status
-            // message with the current fit cost as a lightweight progress indicator.
             while(!result.done){
                 const{cost}=result.value; steps++;
                 const now=performance.now();
@@ -2864,7 +2783,6 @@ function doFit(){
         finally{ fitRunning=false; fitCancelRequested=false; setFitBtnsMode(false); }
     },50);
 }
-
 function buildProjectJSON(){
     const KU=getKUnit();
     const planetsData=planets.map(pl=>({pid:pl.pid,name:pl.name,P:pl.P,K_ms:pl.K_ms,e:pl.e,omega_deg:pl.omega_deg,t0:pl.t0,fitP:pl.fitP,fitK:pl.fitK,fitE:pl.fitE,fitOmega:pl.fitOmega,fitT0:pl.fitT0,active:pl.active,glsSubtract:pl.glsSubtract??true,color:pl.color}));
@@ -2884,7 +2802,7 @@ function buildProjectJSON(){
         if(p.type==='plot') return{type:'plot',foldPid:p.foldPid,showRes:p.showRes,colorByTime:p.colorByTime,showAsDate:p.showAsDate,showClipped:p.showClipped,clippedStyle:p.clippedStyle,orbitVisibility:p.orbitVisibility||{},clipMode:p.clipMode||false};
         return{type:'gls',pMin:p.pMin,pMax:p.pMax,ofac:p.ofac,xAxis:p.xAxis,showPeriod:p.showPeriod,useExt:p.useExt,glsSubtract:p.glsSubtract||{}};
     });
-    return{version:26,projectName:getProjectName(),KUnit:KU,planets:planetsData,
+    return{version:27,projectName:getProjectName(),KUnit:KU,planets:planetsData,
         options:{fitAlgo:el('fitAlgo').value,msiniUnit:el('msiniUnit').value,starMass:getNumVal('starMass',1),starMassSig:getNumVal('starMassSig',0),globalBJD0:getNumVal('globalBJD0'),gammaRefSrc:el('gammaRefSrc').value,gammaRefVal:getNumVal('gammaRefVal'),activePlanetPid:activePlanetPid,planetView:_planetView,sidebarMode:document.body.classList.contains('sidebar-mode'),sidebarWidth:getSidebarWidth(),panels:panelsData},
         datasets:dsData};
 }
@@ -2896,8 +2814,6 @@ function saveProject(saveAs){
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); URL.revokeObjectURL(a.href);
     showMsg(`✅ Saved as "${filename}"`,true);
 }
-// Opens an independent copy of the current project (data + all settings) in a new tab,
-// using localStorage as a short-lived handoff channel between the two tabs.
 function forkToNewTab(){
     const proj=buildProjectJSON();
     proj.projectName=(proj.projectName||'untitled')+' (fork)';
@@ -2920,7 +2836,7 @@ function loadProjectFromObj(proj){
     el('projectName').value=proj.projectName||'untitled'; updateWindowTitle();
     planets=[]; nextPlanetId=1; activePlanetPid=null;
     markedPoint=null;
-    el('planetBlocks').innerHTML=''; el('planetTabBar').innerHTML=''; el('planetTable').innerHTML='';
+    el('planetTabBar').innerHTML=''; el('planetGrid').innerHTML='';
     el('panelSlotsContainer').innerHTML=''; panels=[]; nextPanelId=1;
     Object.keys(glsLineStates).forEach(k=>delete glsLineStates[k]);
     Object.keys(glsDragStates).forEach(k=>delete glsDragStates[k]);
@@ -2938,20 +2854,19 @@ function loadProjectFromObj(proj){
     if(o.starMass!=null) el('starMass').value=parseFloat(o.starMass).toFixed(2);
     if(o.starMassSig!=null) el('starMassSig').value=parseFloat(o.starMassSig).toFixed(3);
     if(o.sidebarWidth) document.documentElement.style.setProperty('--sidebar-w',o.sidebarWidth+'px');
-    const KU=proj.KUnit||'m/s';
     (proj.planets||[]).forEach(pd=>{
         nextPlanetId=Math.max(nextPlanetId,(pd.pid||0)+1);
         const pl={pid:pd.pid||nextPlanetId++,name:pd.name||defaultPlanetName(planets.length),P:pd.P||10,K_ms:pd.K_ms||0,e:pd.e||0,omega_deg:pd.omega_deg||0,t0:pd.t0||0,fitP:pd.fitP??true,fitK:pd.fitK??true,fitE:pd.fitE??true,fitOmega:pd.fitOmega??true,fitT0:pd.fitT0??true,active:pd.active??true,glsSubtract:pd.glsSubtract??true,color:pd.color||planetColor(planets.length-1)};
         planets.push(pl);
         if(!activePlanetPid) activePlanetPid=pl.pid;
-        _buildPlanetBlock(pl,pl.color,KU);
-        syncPlanetToDOM(pl);
     });
-    rebuildPlanetTabs();
+    rebuildPlanetTabs(); rebuildPlanetGrid();
     const targetPid=planets.find(p=>p.pid===o.activePlanetPid)?.pid||planets[0]?.pid||null;
-    if(targetPid) switchPlanetTab(targetPid);
+    activePlanetPid=targetPid;
     setPlanetView(o.planetView||'table');
+    if(targetPid&&o.planetView==='tabs') switchPlanetTab(targetPid);
     rebuildGLSSubtractRows();
+    const KU=proj.KUnit||'m/s';
     proj.datasets.forEach(saved=>{
         addDataset(saved.text||'',saved.name||'Dataset',{t0ref:saved.t0ref||saved.bjd0||0,rvUnit:saved.rvUnit||'m/s',gammaMs:saved.gammaMs||0,jitterMsSq:saved.jitterMsSq||0,color:saved.color,symbol:saved.symbol,opacity:saved.opacity,size:saved.size,active:saved.active});
         const ds=datasets[datasets.length-1];
@@ -3026,11 +2941,10 @@ function initStaticEvents(){
     el('globalUnit').addEventListener('change',()=>{
         planets.forEach(pl=>syncPlanetToDOM(pl));
         rebuildGammaUI();
-        if(_planetView==='table') buildPlanetTable();
         datasets.forEach(ds=>buildDsPreview(ds.id));
         updateAllPanels();
     });
-    el('globalBJD0').addEventListener('change',()=>{ updateAllPanels(); updateT0Labels(); if(_planetView==='table') buildPlanetTable(); });
+    el('globalBJD0').addEventListener('change',()=>{ updateAllPanels(); updateT0Labels(); });
     el('globalBJD0').addEventListener('keydown',e=>{ if(e.key==='Enter'){ updateAllPanels(); updateT0Labels(); } });
     el('starMass').addEventListener('change',updateDerived);
     el('starMass').addEventListener('keydown',e=>{ if(e.key==='Enter') updateDerived(); });
@@ -3056,7 +2970,6 @@ function initStaticEvents(){
 window.onload=()=>{
     updateScrollbarWidth();
     initStaticEvents();
-    // If opened as a duplicate (see forkToNewTab), load the handed-off project once and clean up.
     const forkKey=new URLSearchParams(location.search).get('fork');
     let loadedFromFork=false;
     if(forkKey){
@@ -3065,7 +2978,7 @@ window.onload=()=>{
             try{ loadProjectFromObj(JSON.parse(raw)); loadedFromFork=true; }catch(e){}
             localStorage.removeItem(forkKey);
         }
-        history.replaceState(null,'',location.pathname); // strip ?fork=... so reload won't retry
+        history.replaceState(null,'',location.pathname);
     }
     if(!loadedFromFork){
         const restored=restoreFromSession();
