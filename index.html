@@ -1,10 +1,11 @@
+<!-- KOALA - Keplerian Orbit AnaLysis App. Single-file browser-based RV orbit fitting tool. -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RV Orbit Fitter</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💫</text></svg>">
+    <title>KOALA – RV Fitter</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐨</text></svg>">
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.js"></script>
@@ -403,12 +404,12 @@
 <div id="sidebarResizeHandle"></div>
 
 <div class="project-bar" id="projectBar">
-    <span class="app-title">💫 RV Fitter</span>
+    <span class="app-title" title="KOALA - RV Orbit Fitter">🐨 KOALA</span>
     <button class="btn-new"  id="btnNew">🆕</button>
     <button class="btn-open" id="btnOpen">📂</button>
     <input type="file" id="projectFileInput" accept=".rvproj,.json" style="display:none;">
 
-    <input type="text" id="projectName" value="untitled" placeholder="project name">
+    <input type="text" id="projectName" value="" placeholder="untitled">
 
     <div class="project-btns">
         <button class="btn-save"   id="btnSave"  >💾 Save</button>
@@ -696,7 +697,15 @@ function syncPlanetToDOM(pl){
 }
 
 function getProjectName(){ return el('projectName').value.trim()||'untitled'; }
-function updateWindowTitle(){ document.title=`${getProjectName()} – RV Fitter`; }
+// "KOALA – RV Fitter" for a still-unnamed project (empty field, showing the
+// "untitled" placeholder), or "<name> – KOALA – RV Fitter" once the user gives it a
+// real name. Checks the raw field value directly rather than via getProjectName()'s
+// already-defaulted string, so a project genuinely named "untitled" is handled
+// correctly too (rare edge case, but not silently wrong).
+function updateWindowTitle(){
+    const raw=el('projectName').value.trim();
+    document.title = raw ? `${raw} – KOALA – RV Fitter` : 'KOALA – RV Fitter';
+}
 
 function saveToSession(){ try{ sessionStorage.setItem('rvfitter_project',JSON.stringify(buildProjectJSON())); }catch(e){} }
 function restoreFromSession(){ const raw=sessionStorage.getItem('rvfitter_project'); if(!raw) return false; try{ const proj=JSON.parse(raw); if(!proj.datasets) return false; loadProjectFromObj(proj); return true; }catch(e){ return false; } }
@@ -1431,7 +1440,7 @@ function newProject(){
     Object.keys(glsDragStates).forEach(k=>delete glsDragStates[k]);
     Object.keys(_slotSyncState).forEach(k=>delete _slotSyncState[k]);
     panels=[]; nextPanelId=1;
-    el('projectName').value='untitled'; lastSavedFilename=null;
+    el('projectName').value=''; lastSavedFilename=null; // empty -> shows "untitled" placeholder
     undoSnapshot=null; _lastSigmasFull=null; el('undoBtn').disabled=true; el('globalBJD0').value='0';
     sessionStorage.removeItem('rvfitter_project');
     updateWindowTitle(); clearErrors();
@@ -2968,7 +2977,11 @@ function loadProject(event){
 }
 function loadProjectFromObj(proj){
     if(!proj.datasets) throw new Error('Not a valid project');
-    el('projectName').value=proj.projectName||'untitled'; updateWindowTitle();
+    // Keep showing the "untitled" placeholder (grey, via CSS) instead of writing the
+    // literal word into the field whenever a loaded project has no real custom name.
+    const loadedName=proj.projectName;
+    el('projectName').value=(loadedName&&loadedName!=='untitled')?loadedName:'';
+    updateWindowTitle();
     planets=[]; nextPlanetId=1; activePlanetPid=null;
     markedPoint=null;
     el('planetTabBar').innerHTML=''; el('planetGrid').innerHTML='';
