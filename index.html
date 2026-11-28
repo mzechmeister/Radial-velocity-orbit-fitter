@@ -947,7 +947,7 @@ function _buildGLSBody(slot,body){
     extCb.addEventListener('change',()=>{ slot.useExt=extCb.checked; if(extCb.checked) loadExtGLS(); });
     extLbl.appendChild(extCb); extLbl.appendChild(makeEl('span',{text:' mzechmeister/gls.js'})); optRow.appendChild(extLbl);
     optRow.appendChild(makeEl('label',{text:'x-axis'}));
-    const xSel=makeEl('select',{style:{fontSize:'12px',padding:'2px 4px'}});
+    const xSel=makeEl('select',{id:`xAxisSel_${sid}`,style:{fontSize:'12px',padding:'2px 4px'}});
     xSel.innerHTML=`<option value="logperiod">log Period [d]</option><option value="period">Period [d]</option><option value="freq">Frequency [d⁻¹]</option>`;
     xSel.value=slot.xAxis; xSel.addEventListener('change',()=>{ slot.xAxis=xSel.value; renderGLSSlot(sid); }); optRow.appendChild(xSel);
     const computeBtn=makeEl('button',{class:'btn-gls-run',id:`glsComputeBtn_${sid}`});
@@ -1285,6 +1285,36 @@ function computeGLSData(sid){
     slot._cache={periods,power,freqs,useExt,pMin,pMax,peakIdx,peaks:findLocalPeaks(periods,power)};
 }
 
+// Power-user shortcut: clicking the x-axis title toggles Frequency <-> log Period.
+// Plotly replaces the <text class="xtitle"> node on every redraw and also sets
+// pointer-events:none on its parent .infolayer group (inherited by the title), so
+// both the click handler and the pointer-events override must be re-applied after
+// every render - a plain inline style is not strong enough to beat Plotly's own
+// rule, hence !important.
+function attachGLSAxisLabelToggle(sid){
+    const plotDiv=el(`plotGLS_${sid}`); if(!plotDiv) return;
+    const titleEl=plotDiv.querySelector('.xtitle'); if(!titleEl) return;
+    titleEl.style.setProperty('pointer-events','all','important');
+    titleEl.style.cursor='pointer';
+    titleEl.querySelectorAll('title').forEach(t=>t.remove()); // avoid stacking duplicate tooltips on re-render
+    const tooltip=document.createElementNS('http://www.w3.org/2000/svg','title');
+    tooltip.textContent='Click to toggle Frequency ↔ log Period';
+    titleEl.appendChild(tooltip);
+    titleEl.onclick=()=>{ // plain onclick is fine: re-assigned fresh on every render, nothing to deduplicate
+        const slot=panels.find(p=>p.sid===sid&&p.type==='gls'); if(!slot) return;
+        slot.xAxis = slot.xAxis==='freq' ? 'logperiod' : 'freq';
+        const sel=el(`xAxisSel_${sid}`); if(sel) sel.value=slot.xAxis;
+        renderGLSSlot(sid);
+    };
+}
+// Plotly.react() updates the DOM asynchronously, so the .xtitle text element may not
+// exist yet right after the call returns - poll briefly instead of giving up.
+function attachGLSAxisLabelToggleWhenReady(sid,attempts=0){
+    const plotDiv=el(`plotGLS_${sid}`);
+    if((!plotDiv||!plotDiv.querySelector('.xtitle'))&&attempts<20){ setTimeout(()=>attachGLSAxisLabelToggleWhenReady(sid,attempts+1),30); return; }
+    attachGLSAxisLabelToggle(sid);
+}
+
 function renderGLSSlot(sid){
     const slot=panels.find(p=>p.sid===sid&&p.type==='gls'); if(!slot) return;
     updateGLSSlotTitle(slot);
@@ -1297,7 +1327,7 @@ function renderGLSSlot(sid){
         Plotly.react(plotDiv,[],{...base,uirevision:sid,margin:{l:65,r:20,t:15,b:50},xaxis:{...axBase,tickformat:'~r',title:xTitle,type:xAxisType},yaxis:{...axBase,tickformat:'~r',title:'GLS Power'}},{responsive:true,displayModeBar:'hover'});
         el(`glsPeakInfo_${sid}`).textContent='No data.';
         renderGLSSelectionRow(sid);
-        _registerGLSListeners(sid); return;
+        _registerGLSListeners(sid); attachGLSAxisLabelToggleWhenReady(sid); return;
     }
     const{periods,power,freqs,useExt,pMin,pMax,peakIdx}=slot._cache;
     const fMin=1/pMax,fMax=1/pMin;
@@ -1335,7 +1365,7 @@ function renderGLSSlot(sid){
         {responsive:true,displayModeBar:'hover'});
     el(`glsPeakInfo_${sid}`).textContent=peakPeriod!=null?(xFreq?`Peak: f = ${peakFreq.toFixed(6)} d⁻¹  (P = ${peakPeriod.toFixed(5)} d,  power = ${peakPow.toFixed(4)},  nfreq = ${power.length})${useExt?' [mzechmeister]':''}`:`Peak: P = ${peakPeriod.toFixed(5)} d  (power = ${peakPow.toFixed(4)},  nfreq = ${power.length})${useExt?' [mzechmeister]':''}`):'No peak found.';
     renderGLSSelectionRow(sid);
-    _registerGLSListeners(sid);
+    _registerGLSListeners(sid); attachGLSAxisLabelToggleWhenReady(sid);
 }
 
 // After the periodogram is computed, any still-untouched placeholder planet (created with
