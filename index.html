@@ -1046,6 +1046,48 @@ function _attachSlotZoomSync(sid){
     eRs.on('plotly_relayout',state.rsL);
 }
 
+// Zoom-sharpening: redraws just the orbit-model trace(s) at a higher point density
+// restricted to the currently visible x-range, so a short/eccentric-planet orbit that
+// looked chunky when zoomed out becomes smooth once the user zooms into it. Uses
+// Plotly.restyle (cheap, only touches x/y of the matched traces) instead of a full
+// updatePlotSlot() re-render, and is debounced since plotly_relayout fires repeatedly
+// while dragging/zooming.
+function _attachOrbitZoomSharpening(sid){
+    const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot||slot._orbitZoomBound) return;
+    const eRV=el(`plotRV_${sid}`); if(!eRV) return;
+    eRV.on('plotly_relayout',ed=>{
+        if(ed['xaxis.range[0]']===undefined&&!ed['xaxis.autorange']) return;
+        _resharpenOrbitTraces(sid);
+    });
+    slot._orbitZoomBound=true;
+}
+// Shared model-evaluation used by the zoom-sharpening restyle below, so the "Orbit"
+// (all-active-planets sum, with gamma reference) and individual per-planet curves use
+// the exact same evaluation logic as buildTraces, just re-sampled over a narrower x
+// range - avoids maintaining a second, separately-written copy of the model math.
+function evalOrbitCurveY(traceName,p,xC,gamRef,plotUnit){
+    if(traceName==='Orbit'){ const pOrbit=[...p]; pOrbit[gammaOffset()]=gamRef; return xC.map(x=>fromMs(rvModelP(x,pOrbit,0),plotUnit)); }
+    const pl=planets.find(pl=>pl.name===traceName); if(!pl) return null;
+    const pi=planetIndex(pl.pid);
+    return xC.map(x=>fromMs(keplerianRV(x,p[pi*5],p[pi*5+1],p[pi*5+2],p[pi*5+3],p[pi*5+4]),plotUnit));
+}
+function _resharpenOrbitTraces(sid){
+    const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot||slot.foldPid!==null) return; // folded view already spans exactly one period at base resolution
+    const eRV=el(`plotRV_${sid}`); if(!eRV||!eRV.data||!eRV._fullLayout) return;
+    const rng=eRV._fullLayout.xaxis.range; if(!rng) return;
+    const bjd0=getGlobalBJD0(),showDate=slot.showAsDate;
+    const toDay=v=>showDate?isoToJd(v)-bjd0:v;
+    const xMin=toDay(rng[0]),xMax=toDay(rng[1]); if(!isFinite(xMin)||!isFinite(xMax)||xMax<=xMin) return;
+    const p=getFullParamVector(),gamRef=getGammaRefMs(),plotUnit=getKUnit();
+    const xC=sampleOrbitX(xMin,xMax,ORBIT_POINTS);
+    const xCplot=showDate?xC.map(t=>jdToIso(t+bjd0)):xC;
+    const idx=[],xs=[],ys=[];
+    eRV.data.forEach((tr,i)=>{
+        const y=evalOrbitCurveY(tr.name,p,xC,gamRef,plotUnit); if(!y) return;
+        idx.push(i); xs.push(xCplot); ys.push(y);
+    });
+    if(idx.length) Plotly.restyle(eRV,{x:xs,y:ys},idx);
+}
 function _attachLegendClickHandler(sid){
     const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot||slot._legendClickBound) return;
     const eRV=el(`plotRV_${sid}`); if(!eRV) return;
@@ -1179,6 +1221,7 @@ function updatePlotSlot(sid){
     _attachSlotZoomSync(sid);
     _attachLegendClickHandler(sid);
     _attachPointClickHandler(sid);
+    _attachOrbitZoomSharpening(sid);
     attachXAxisLabelToggleWhenReady(sid);
     [`plotRV_${sid}`,`plotRes_${sid}`].forEach(pid=>el(pid)?.classList.toggle('clip-mode',!!slot.clipMode));
     saveToSession();
@@ -2831,6 +2874,13 @@ function makeScatterTrace(xD,yD,errsD,lineNums,rowIdx,dateStrs,name,marker,KU,op
         ...opts};
 }
 
+// Shared point-generation logic for orbit model curves, used both for the initial
+// render (full visible/fold range) and for the zoom-sharpening relayout listener
+// (narrowed to the currently zoomed-in x-range) - same function, just different
+// min/max bounds, so there is nothing to keep in sync between the two call sites.
+const ORBIT_POINTS=3000; // single resolution for both the full-range and zoomed-in orbit curve; higher than typical plot pixel width to mitigate aliasing on short/eccentric periods
+function sampleOrbitX(xMin,xMax,n){ return Array.from({length:n},(_,i)=>xMin+(xMax-xMin)*i/n); }
+
 function buildTraces(p,foldPid,P,slot){
     const fontCol=isDark()?'#eee':'#1a1a2e';
     const trRV=[],trRes=[],dd=buildDatasetsData();
@@ -2853,7 +2903,7 @@ function buildTraces(p,foldPid,P,slot){
     if(!fold){ const sp=xMx-xMn; xMn-=sp*.05; xMx+=sp*.05; }
     const activePlanets=planets.filter(pl=>pl.active!==false);
     if(activePlanets.length>0){
-        const xC=Array.from({length:600},(_,i)=>fold?i/600*P:xMn+(xMx-xMn)*i/600); // kepler model still evaluated in days (physical time)
+        const xC=sampleOrbitX(fold?0:xMn,fold?P:xMx,ORBIT_POINTS); // kepler model still evaluated in days (physical time)
         const xCplotFold=fold?xC.map(t=>t/phaseDiv):xC; // only the displayed x-values are rescaled for normalized phase
         const xCplot=showDate&&!fold?xC.map(t=>jdToIso(t+bjd0)):xC;
         if(fold){
@@ -2864,11 +2914,10 @@ function buildTraces(p,foldPid,P,slot){
             trRV.push({x:xCplotFold,y:xC.map(x=>fromMs(rvModelP(x,pFold,0),plotUnit)),mode:'lines',type:'scatter',name:`${foldPl?.name||''}  (P = ${fmtSig3(P)} d)`,line:{color:foldPl?.color||'#f72585',width:2},visible:orbitVisible});
         }
         else{
-            const pOrbit=[...p]; pOrbit[gammaOffset()]=gamRef;
             const orbitVisible=slot.orbitVisibility['Orbit']??true;
             const orbitColor=activePlanets.length===1?activePlanets[0].color:fontCol;
-            trRV.push({x:xCplot,y:xC.map(x=>fromMs(rvModelP(x,pOrbit,0),plotUnit)),mode:'lines',type:'scatter',name:'Orbit',line:{color:orbitColor,width:2},visible:orbitVisible});
-            if(activePlanets.length>1){ activePlanets.forEach(pl=>{ const i=planetIndex(pl.pid),col=pl.color; const y=xC.map(x=>fromMs(keplerianRV(x,p[i*5],p[i*5+1],p[i*5+2],p[i*5+3],p[i*5+4]),plotUnit)); const planetVisible=slot.orbitVisibility[pl.name]??'legendonly'; trRV.push({x:xCplot,y,mode:'lines',type:'scatter',name:pl.name,visible:planetVisible,line:{color:col,width:1.5,dash:'dot'}}); }); }
+            trRV.push({x:xCplot,y:evalOrbitCurveY('Orbit',p,xC,gamRef,plotUnit),mode:'lines',type:'scatter',name:'Orbit',line:{color:orbitColor,width:2},visible:orbitVisible});
+            if(activePlanets.length>1){ activePlanets.forEach(pl=>{ const col=pl.color; const y=evalOrbitCurveY(pl.name,p,xC,gamRef,plotUnit); const planetVisible=slot.orbitVisibility[pl.name]??'legendonly'; trRV.push({x:xCplot,y,mode:'lines',type:'scatter',name:pl.name,visible:planetVisible,line:{color:col,width:1.5,dash:'dot'}}); }); }
         }
     }
     const tMinG=Math.min(...allTsRaw),tMaxG=Math.max(...allTsRaw);
