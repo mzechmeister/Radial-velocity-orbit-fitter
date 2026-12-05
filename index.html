@@ -644,13 +644,22 @@ function refreshParamLabels(){
     });
 }
 
-function xAxisLabel(slot){
+// Returns {main, unit} instead of one concatenated string: the unit (always the
+// trailing "[...]" part) is what the right-hand click zone of the axis-title toggle
+// operates on, so keeping it separate avoids having to re-parse/search the rendered
+// text later (see attachXAxisLabelToggle).
+function xAxisLabelParts(slot){
     const bjd0=getGlobalBJD0();
-    if(slot.foldPid!==null){ const pl=planets.find(p=>p.pid===slot.foldPid); return `Phase [days]  (${pl?.name||''})`; }
-    if(slot.showAsDate) return 'Date (UTC)';
-    if(bjd0) return `BJD − ${bjd0} [days]`;
-    return 'Time <i>t</i> [days]';
+    if(slot.foldPid!==null){
+        const pl=planets.find(p=>p.pid===slot.foldPid);
+        const unit=slot.phaseUnit==='norm'?'[0–1]':'[days]';
+        return{main:`Phase (${pl?.name||''}) `,unit};
+    }
+    if(slot.showAsDate) return{main:'Date ',unit:'[UTC]'};
+    if(bjd0) return{main:`BJD − ${bjd0} `,unit:'[days]'};
+    return{main:'Time <i>t</i> ',unit:'[BJD]'};
 }
+function xAxisLabel(slot){ const{main,unit}=xAxisLabelParts(slot); return main+unit; }
 function yAxisLabel(slot){
     const KU=getKUnit();
     if(slot.foldPid!==null){ const pl=planets.find(p=>p.pid===slot.foldPid); return `RV (${pl?.name||''}) [${KU}]`; }
@@ -712,6 +721,19 @@ function restoreFromSession(){ const raw=sessionStorage.getItem('rvfitter_projec
 
 function getGlobalBJD0(){ return getNumVal('globalBJD0'); }
 function getDsT0Ref(ds){ return getNumVal(`t0ref_${ds.id}`); }
+
+// Cycles a slot's fold target: Time series -> Phase(first active planet) -> ... ->
+// Phase(last active planet) -> Time series -> ... Used by the left-hand click zone of
+// the x-axis title toggle (see attachXAxisLabelToggle) as a quick alternative to the
+// "Phase-fold:" dropdown.
+function cycleFoldTarget(slot){
+    const activePids=planets.filter(pl=>pl.active!==false).map(pl=>pl.pid);
+    if(!activePids.length){ slot.foldPid=null; return; }
+    const curIdx=slot.foldPid===null?-1:activePids.indexOf(slot.foldPid);
+    const nextIdx=curIdx+1;
+    slot.foldPid = nextIdx>=activePids.length ? null : activePids[nextIdx];
+    const sel=el(`foldSelect_${slot.sid}`); if(sel) sel.value=slot.foldPid===null?'none':String(slot.foldPid);
+}
 
 function rebuildFoldSelects(){
     panels.filter(p=>p.type==='plot').forEach(slot=>{
@@ -852,7 +874,7 @@ function _glsHandleCurveClick(sid,period){
     updateAllPanels(); buildGLSOverlay(sid); return true;
 }
 
-function defaultPlotOpts(opts={}){ return{foldPid:opts.foldPid??null,showRes:opts.showRes??true,colorByTime:opts.colorByTime??false,showAsDate:opts.showAsDate??false,showClipped:opts.showClipped??true,clippedStyle:opts.clippedStyle??'x',hiddenDatasets:new Set(),orbitVisibility:opts.orbitVisibility??{},clipMode:opts.clipMode??false}; }
+function defaultPlotOpts(opts={}){ return{foldPid:opts.foldPid??null,showRes:opts.showRes??true,colorByTime:opts.colorByTime??false,showAsDate:opts.showAsDate??false,showClipped:opts.showClipped??true,clippedStyle:opts.clippedStyle??'x',hiddenDatasets:new Set(),orbitVisibility:opts.orbitVisibility??{},clipMode:opts.clipMode??false,phaseUnit:opts.phaseUnit??'days'}; }
 function defaultGLSOpts(opts={}){
     const last=panels.filter(p=>p.type==='gls').at(-1);
     return{pMin:opts.pMin??last?.pMin??1,pMax:opts.pMax??last?.pMax??null,ofac:opts.ofac??last?.ofac??10,xAxis:opts.xAxis??last?.xAxis??'logperiod',showPeriod:opts.showPeriod??last?.showPeriod??true,useExt:opts.useExt??last?.useExt??true,glsSubtract:opts.glsSubtract??{},autoUpdate:opts.autoUpdate??true,stale:opts.stale??true,_afterplotBound:false,_cache:null,_selectedPeriod:null,_selectedPower:null};
@@ -1157,6 +1179,7 @@ function updatePlotSlot(sid){
     _attachSlotZoomSync(sid);
     _attachLegendClickHandler(sid);
     _attachPointClickHandler(sid);
+    attachXAxisLabelToggleWhenReady(sid);
     [`plotRV_${sid}`,`plotRes_${sid}`].forEach(pid=>el(pid)?.classList.toggle('clip-mode',!!slot.clipMode));
     saveToSession();
 }
@@ -2818,18 +2841,21 @@ function buildTraces(p,foldPid,P,slot){
         trRes.push({x:[0,Math.max(P||10,100)],y:[0,0],mode:'lines',type:'scatter',showlegend:false,line:{color:'#555',width:1,dash:'dash'}});
         return{trRV,trRes};
     }
-    const allTsRaw=dd.flatMap(d=>d.ts),allX=allTsRaw.map(t=>fold&&P>0?wrapTo(t,P):t);
+    const phaseDiv = (fold&&slot.phaseUnit==='norm'&&P>0) ? P : 1; // normalized phase: divide the [0,P) fold by P to get [0,1)
+    const allTsRaw=dd.flatMap(d=>d.ts),allX=allTsRaw.map(t=>fold&&P>0?wrapTo(t,P)/phaseDiv:t);
     let xMn=Math.min(...allX),xMx=Math.max(...allX);
     if(!fold){ const sp=xMx-xMn; xMn-=sp*.05; xMx+=sp*.05; }
     const activePlanets=planets.filter(pl=>pl.active!==false);
     if(activePlanets.length>0){
-        const xC=Array.from({length:600},(_,i)=>fold?i/600*P:xMn+(xMx-xMn)*i/600);
+        const xC=Array.from({length:600},(_,i)=>fold?i/600*P:xMn+(xMx-xMn)*i/600); // kepler model still evaluated in days (physical time)
+        const xCplotFold=fold?xC.map(t=>t/phaseDiv):xC; // only the displayed x-values are rescaled for normalized phase
         const xCplot=showDate&&!fold?xC.map(t=>jdToIso(t+bjd0)):xC;
         if(fold){
             const foldPl=planets.find(pl=>pl.pid===foldPid);
             const pFold=[...p]; planets.forEach((pl,i)=>{ if(pl.active===false||pl.pid!==foldPid) pFold[i*5+1]=0; }); pFold[gammaOffset()]=gamRef;
             const orbitVisible=slot.orbitVisibility['Orbit']??true;
-            trRV.push({x:xC,y:xC.map(x=>fromMs(rvModelP(x,pFold,0),plotUnit)),mode:'lines',type:'scatter',name:`${foldPl?.name||''}  (P = ${fmtSig3(P)} d)`,line:{color:foldPl?.color||'#f72585',width:2},visible:orbitVisible});
+            // Legend shows the planet name and its period; line colour matches the planet's own colour.
+            trRV.push({x:xCplotFold,y:xC.map(x=>fromMs(rvModelP(x,pFold,0),plotUnit)),mode:'lines',type:'scatter',name:`${foldPl?.name||''}  (P = ${fmtSig3(P)} d)`,line:{color:foldPl?.color||'#f72585',width:2},visible:orbitVisible});
         }
         else{
             const pOrbit=[...p]; pOrbit[gammaOffset()]=gamRef;
@@ -2847,7 +2873,7 @@ function buildTraces(p,foldPid,P,slot){
         const ds=datasets[dsIdx],gammaDsMs=p[gammaOffset()+dsIdx]||0,shift=gamRef-gammaDsMs;
         const col=getDsColor(ds,dsIdx),sym=getDsSymbol(ds),opacity=getDsOpacity(ds),sz=getDsSize(ds);
         const dsVisible=slot.hiddenDatasets?.has(ds.id)?'legendonly':true;
-        const xD=showDate&&!fold?ts.map(t=>jdToIso(t+bjd0)):fold&&P>0?ts.map(t=>wrapTo(t,P)):ts.slice();
+        const xD=showDate&&!fold?ts.map(t=>jdToIso(t+bjd0)):fold&&P>0?ts.map(t=>wrapTo(t,P)/phaseDiv):ts.slice();
         const dateStrs=ts.map(t=>jdToIso(t+bjd0));
         const subtractOtherPlanets=(tsArr,vsArr)=>vsArr.map((v,i)=>{ let rv=v+shift; if(fold) planets.forEach((pl2,pi)=>{ if(pl2.active===false||pl2.pid===foldPid) return; rv-=fromMs(keplerianRV(tsArr[i],p[pi*5],p[pi*5+1],p[pi*5+2],p[pi*5+3],p[pi*5+4]),plotUnit); }); return fromMs(rv,plotUnit); });
         const rvsD=subtractOtherPlanets(ts,rvs),errsD=errs.map(e=>fromMs(e,plotUnit));
@@ -2859,7 +2885,7 @@ function buildTraces(p,foldPid,P,slot){
         trRV.push(makeScatterTrace(xD,rvsD,errsD,lineNums,rowIdx,dateStrs,ds.name,mc,KU,{visible:dsVisible,meta:ds.id}));
         trRes.push(makeScatterTrace(xD,res,errsD,lineNums,rowIdx,dateStrs,`Res: ${ds.name}`,mrc,KU,{showlegend:false,visible:dsVisible,meta:ds.id,dsName:ds.name}));
         if(showClipped&&clipped.ts.length>0){
-            const xD_c=showDate&&!fold?clipped.ts.map(t=>jdToIso(t+bjd0)):fold&&P>0?clipped.ts.map(t=>wrapTo(t,P)):clipped.ts.slice();
+            const xD_c=showDate&&!fold?clipped.ts.map(t=>jdToIso(t+bjd0)):fold&&P>0?clipped.ts.map(t=>wrapTo(t,P)/phaseDiv):clipped.ts.slice();
             const dateStrs_c=clipped.ts.map(t=>jdToIso(t+bjd0));
             const rvsD_c=subtractOtherPlanets(clipped.ts,clipped.rvs),errsD_c=clipped.errs.map(e=>fromMs(e,plotUnit));
             const orb_c=clipped.ts.map(t=>fromMs(fold?rvModelP(t,pFoldRef,0):rvModelP(t,pOrbitRef,0),plotUnit));
@@ -2883,6 +2909,71 @@ function buildTraces(p,foldPid,P,slot){
         }
     }
     return{trRV,trRes};
+}
+
+// Click-to-toggle on the RV/residuals plot's x-axis title, split into two invisible
+// zones at the pixel boundary between the "main" and "[unit]" parts of the label
+// (see xAxisLabelParts): left zone cycles the fold target, right zone toggles the
+// unit (Time<->Date, or Phase days<->[0-1] while folded). No visible button/box is
+// drawn - only the cursor and a dynamic tooltip reveal the two zones on hover.
+// If the pixel split cannot be measured (getStartPositionOfChar unsupported/fails),
+// the whole title falls back to left-zone-only behaviour (fold-cycle), deliberately
+// with no guessed 70/30 split for the unit toggle in that case.
+function attachXAxisLabelToggle(sid){
+    const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot) return;
+    // Exactly one of the two plot divs shows the title text at any time, depending on
+    // whether the residuals panel is shown below the RV panel.
+    const plotDiv=el(slot.showRes?`plotRes_${sid}`:`plotRV_${sid}`); if(!plotDiv) return;
+    const titleEl=plotDiv.querySelector('.xtitle'); if(!titleEl) return;
+
+    const{main}=xAxisLabelParts(slot);
+    let splitX=null;
+    try{
+        // main may contain a trailing space and/or <i> markup stripped by Plotly's
+        // own text rendering; charIndex counts rendered characters, so strip any HTML
+        // tags first to get a matching length.
+        const mainPlain=main.replace(/<\/?[^>]+>/g,'');
+        const pt=titleEl.getStartPositionOfChar(mainPlain.length);
+        splitX=pt.x;
+    }catch(e){ splitX=null; } // unsupported or out of range -> fold-cycle-only fallback
+
+    // Same fix as the GLS axis-title toggle: Plotly sets pointer-events:none on the
+    // non-interactive .infolayer group (which contains axis titles), inherited by
+    // this <text> node - without this override, clicks pass straight through it.
+    titleEl.style.setProperty('pointer-events','all','important');
+    titleEl.style.cursor='pointer';
+    titleEl.querySelectorAll('title').forEach(t=>t.remove());
+    const tooltip=document.createElementNS('http://www.w3.org/2000/svg','title');
+    titleEl.appendChild(tooltip);
+
+    const zoneAt=clientX=>{
+        if(splitX===null) return 'fold';
+        const ctm=titleEl.getScreenCTM(); if(!ctm) return 'fold';
+        const localX=(clientX-ctm.e)/ctm.a; // convert viewport x back into this text element's local SVG coordinate space
+        return localX<splitX ? 'fold' : 'unit';
+    };
+    const unitToggleLabel=()=>{
+        if(slot.foldPid===null) return slot.showAsDate?'📅 → 🕐':'🕐 → 📅';
+        return slot.phaseUnit==='norm'?'[0–1] → [days]':'[days] → [0–1]';
+    };
+    titleEl.onmousemove=e=>{
+        const zone=zoneAt(e.clientX);
+        tooltip.textContent = zone==='fold'
+            ? 'Click: switch view (time series / phase-fold)'
+            : `Click: ${unitToggleLabel()}`;
+    };
+    titleEl.onclick=e=>{
+        if(zoneAt(e.clientX)==='fold'){ cycleFoldTarget(slot); }
+        else if(slot.foldPid===null){ slot.showAsDate=!slot.showAsDate; }
+        else{ slot.phaseUnit = slot.phaseUnit==='norm'?'days':'norm'; }
+        updatePlotSlot(sid);
+    };
+}
+function attachXAxisLabelToggleWhenReady(sid,attempts=0){
+    const slot=panels.find(p=>p.sid===sid&&p.type==='plot'); if(!slot) return;
+    const plotDiv=el(slot.showRes?`plotRes_${sid}`:`plotRV_${sid}`);
+    if((!plotDiv||!plotDiv.querySelector('.xtitle'))&&attempts<20){ setTimeout(()=>attachXAxisLabelToggleWhenReady(sid,attempts+1),30); return; }
+    attachXAxisLabelToggle(sid);
 }
 
 function computeGLS_builtin(ts,rvs,errs,freqs){
