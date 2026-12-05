@@ -1822,13 +1822,19 @@ function switchPlanetTab(pid){
 }
 
 function addPlanet(opts={}){
-    // If there's still an unconfirmed GLS suggestion (💡 lamp) and this is a plain "+" click
-    // (not loading a saved project, which passes an explicit pid), confirm/activate that
-    // suggestion instead of creating a redundant new placeholder planet.
+    // If there's still an unconfirmed GLS suggestion (💡 lamp), reuse it instead of
+    // creating a redundant extra placeholder planet:
+    //  - plain "+" click (no explicit P) -> confirm the suggestion as-is
+    //  - GLS peak-assignment click with an explicit (possibly different) P -> replace
+    //    the still-unconfirmed suggestion's period with the newly picked one and
+    //    confirm it. The old placeholder was never confirmed, so overwriting it is
+    //    preferable to leaving an orphaned, unrelated placeholder planet behind.
     if(opts.pid==null){
         const suggestion=planets.find(p=>p.suggested);
         if(suggestion){
+            if(opts.P!=null) suggestion.P=opts.P;
             suggestion.active=true; suggestion.suggested=false;
+            syncPlanetToDOM(suggestion);
             rebuildPlanetTabs(); rebuildPlanetGrid();
             rebuildGLSSubtractRows(); rebuildFoldSelects(); clearErrors(); updateAllPanels(); refreshGLSOverlays();
             if(_planetView==='tabs') switchPlanetTab(suggestion.pid);
